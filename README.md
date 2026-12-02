@@ -19,6 +19,17 @@ python neoruler.py live 30
 ```
 Close the Meazor app first: the ruler accepts one connection at a time.
 
+## Download
+Get the Windows installer (or a portable ZIP) from the [Releases](https://github.com/ucero0/NeoRuler/releases) page.
+
+## Releasing
+Push a version tag; GitHub Actions builds the app, the installer and the ZIP, and publishes the release:
+```
+git tag v1.2.0
+git push origin v1.2.0
+```
+Every push to `main` runs CI (analyze + tests). Workflows: [.github/workflows](.github/workflows); installer script: [neoruler_app/windows/installer/neoruler.iss](neoruler_app/windows/installer/neoruler.iss).
+
 ## How it reads
 `B6 01` starts a measuring session; each `B7` returns the distance since the session started (or since the last zero press) in 0.01 mm; `B6 00` ends the session and returns the ruler to its selection screen. Details are in [PROTOCOL.md](PROTOCOL.md).
 
