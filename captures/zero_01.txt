@@ -1,0 +1,30 @@
+NeoRuler at A1:46:53:68:48:39
+  18.131s  -> ABB601B7
+  18.408s  ABB601B7                 DATA SWITCH -> ON
+Watching 45s - change unit / scale on the ruler; only changes are printed
+  19.248s  ABB70000176CCC           LIVE  59.96 mm  (raw 5996)
+  22.728s  ABB0028F5C28028F5C2802010200000055C1C5FFC966B0 PARAMS {'scaleValue1': 42949672, 'scaleValue2': 42949672, 'rotation': 2, 'scaleSetting': 1, 'powerSetting': 2, 'theme': ['000000', '55C1C5', 'FFC966']}
+  34.067s  ABB600B6                 DATA SWITCH -> OFF
+  34.330s  ... still watching
+  37.967s  ABB700000000B7           LIVE  0.00 mm  (raw 0)
+  40.007s  ABB7000003E551           LIVE  9.97 mm  (raw 997)
+  41.417s  ABB7000004A516           LIVE  11.89 mm  (raw 1189)
+  44.807s  ABB70000029C29           LIVE  6.68 mm  (raw 668)
+  45.647s  ABB7000003D96D           LIVE  9.85 mm  (raw 985)
+  46.817s  ABB700000400B3           LIVE  10.24 mm  (raw 1024)
+  48.193s  ... still watching
+  48.617s  ABB700000000B7           LIVE  0.00 mm  (raw 0)
+  49.757s  ABB700000364D0           LIVE  8.68 mm  (raw 868)
+  50.957s  ABB7000003FE4A           LIVE  10.22 mm  (raw 1022)
+  52.367s  ABB700000000B7           LIVE  0.00 mm  (raw 0)
+  53.327s  ABB7000000D067           LIVE  2.08 mm  (raw 208)
+  54.257s  ABB70000029326           LIVE  6.59 mm  (raw 659)
+  55.967s  ABB70000040AB9           LIVE  10.34 mm  (raw 1034)
+  56.717s  ABB700000412A1           LIVE  10.42 mm  (raw 1042)
+  57.617s  ABB700000000B7           LIVE  0.00 mm  (raw 0)
+  59.357s  ABB70000009126           LIVE  1.45 mm  (raw 145)
+  60.557s  ABB700000146F0           LIVE  3.26 mm  (raw 326)
+  61.727s  ABB700000171C7           LIVE  3.69 mm  (raw 369)
+  62.846s  ... still watching
+  63.527s  ABB70000043380           LIVE  10.75 mm  (raw 1075)
+  64.241s  -> ABB600B6

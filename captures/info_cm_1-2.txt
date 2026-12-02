@@ -1,0 +1,6 @@
+NeoRuler at A1:46:53:68:48:39
+   3.832s  -> AB0404
+   4.464s  -> AB1010
+   4.662s  AB100414                 BATTERY level 4/4 (~100%)
+   5.128s  -> ABB0B0
+   5.406s  ABB0028F5C28028F5C2802010200000055C1C5FFC966B0 PARAMS {'scaleValue1': 42949672, 'scaleValue2': 42949672, 'rotation': 2, 'scaleSetting': 1, 'powerSetting': 2, 'theme': ['000000', '55C1C5', 'FFC966']}

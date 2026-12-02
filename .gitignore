@@ -1,0 +1,23 @@
+# Meazor APK and decompiled sources: third-party copyrighted code, never publish
+apk/
+
+# Phone bug report and Bluetooth logs: personal data from the phone
+captures/bugreport.zip
+captures/*.btsnoop
+captures/btsnooz.b64
+captures/att_dump.txt
+
+# Downloaded tools
+tools/jadx/
+tools/jadx.zip
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
