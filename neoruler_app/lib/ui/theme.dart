@@ -11,6 +11,10 @@ class C {
   static const orange = Color(0xFFFF8A1F);
   static const orangeDeep = Color(0xFFE5620A);
   static const danger = Color(0xFFFF5D5D);
+  // Connection states (the only non-orange accents in the UI)
+  static const green = Color(0xFF3DDC84);
+  static const blue = Color(0xFF4DA3FF);
+  static const red = Color(0xFFFF5D5D);
 }
 
 ThemeData buildTheme() {

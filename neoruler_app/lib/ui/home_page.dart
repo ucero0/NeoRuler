@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +6,8 @@ import 'package:window_manager/window_manager.dart';
 
 import '../api/local_api.dart';
 import '../services/measure_service.dart';
+import 'device_sheet.dart';
+import 'link_style.dart';
 import 'settings_sheet.dart';
 import 'theme.dart';
 
@@ -57,13 +58,22 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.space): _measure,
-        const SingleActivator(LogicalKeyboardKey.enter): _measure,
-      },
-      child: Focus(
+    return Focus(
         autofocus: true,
+        onKeyEvent: (node, e) {
+          // Space / Enter measure - but not while typing a name.
+          if (e is! KeyDownEvent) return KeyEventResult.ignored;
+          if (e.logicalKey != LogicalKeyboardKey.space &&
+              e.logicalKey != LogicalKeyboardKey.enter) {
+            return KeyEventResult.ignored;
+          }
+          final ctx = FocusManager.instance.primaryFocus?.context;
+          if (ctx != null && ctx.findAncestorWidgetOfExactType<EditableText>() != null) {
+            return KeyEventResult.ignored;
+          }
+          _measure();
+          return KeyEventResult.handled;
+        },
         child: Scaffold(
           body: ListenableBuilder(
             listenable: svc,
@@ -75,23 +85,23 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Column(
                       children: [
-                        const Spacer(flex: 2),
+                        const SizedBox(height: 28),
                         _ReadingView(svc: svc, glow: _glow, copied: _copied),
-                        const Spacer(flex: 2),
+                        const SizedBox(height: 32),
                         _MeasureButton(busy: svc.busy, glow: _glow, onTap: _measure),
                         const SizedBox(height: 14),
                         SizedBox(
                           height: 18,
                           child: Text(
-                            svc.error ?? 'Space / Enter to measure',
+                            svc.error ?? svc.link.hint,
                             style: TextStyle(
                                 color: svc.error != null ? C.danger : C.faint, fontSize: 12),
                             textAlign: TextAlign.center,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        const Spacer(),
-                        _History(svc: svc, onCopied: _flashCopied),
+                        const SizedBox(height: 20),
+                        Expanded(child: _History(svc: svc, onCopied: _flashCopied)),
                       ],
                     ),
                   ),
@@ -101,7 +111,6 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
             ),
           ),
         ),
-      ),
     );
   }
 }
@@ -120,18 +129,31 @@ class _TopBar extends StatelessWidget {
       height: 48,
       child: Row(
         children: [
-          const SizedBox(width: 16),
-          _StatusDot(state: svc.link, pulse: pulse),
-          const SizedBox(width: 10),
-          const Text('NeoRuler',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0.3)),
-          const SizedBox(width: 10),
-          if (svc.battery != null && svc.link == LinkState.connected)
-            _Battery(level: svc.battery!),
+          const SizedBox(width: 8),
+          // Always-visible device chip: state dot + name + battery -> device menu.
+          Tooltip(
+            message: '${svc.link.label} — ruler menu',
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () => showDeviceSheet(context, svc, pulse),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Row(children: [
+                  StatusDot(state: svc.link, pulse: pulse),
+                  const SizedBox(width: 10),
+                  const Text('NeoRuler',
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0.3)),
+                  const SizedBox(width: 8),
+                  if (svc.battery != null && svc.link == LinkState.connected) ...[
+                    _Battery(level: svc.battery!),
+                    const SizedBox(width: 4),
+                  ],
+                  const Icon(Icons.expand_more_rounded, size: 16, color: C.faint),
+                ]),
+              ),
+            ),
+          ),
           const Spacer(),
-          if (svc.link == LinkState.disconnected)
-            _IconBtn(Icons.bluetooth_searching_rounded, 'Connect',
-                () => svc.connect().catchError((_) {})),
           if (isDesktop)
             _IconBtn(
               svc.settings.alwaysOnTop ? Icons.push_pin_rounded : Icons.push_pin_outlined,
@@ -156,38 +178,6 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-class _StatusDot extends StatelessWidget {
-  final LinkState state;
-  final Animation<double> pulse;
-  const _StatusDot({required this.state, required this.pulse});
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: pulse,
-      builder: (_, _) {
-        final on = state == LinkState.connected;
-        final connecting = state == LinkState.connecting;
-        final a = connecting ? 0.35 + 0.65 * (0.5 + 0.5 * math.sin(pulse.value * 2 * math.pi)) : 1.0;
-        final color = on || connecting ? C.orange : C.faint;
-        return Tooltip(
-          message: state.name,
-          child: Container(
-            width: 9,
-            height: 9,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: color.withValues(alpha: a),
-              boxShadow: on
-                  ? [BoxShadow(color: C.orange.withValues(alpha: 0.7), blurRadius: 10, spreadRadius: 1)]
-                  : null,
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
 
 class _Battery extends StatelessWidget {
   final int level; // 0..4
@@ -380,53 +370,215 @@ class _MeasureButtonState extends State<_MeasureButton> {
 
 // ---------------------------------------------------------------- history
 
+const _headStyle = TextStyle(color: C.faint, fontSize: 10, letterSpacing: 1.4);
+
+/// History table: optional name, value, time, copy, delete. Scrolls.
 class _History extends StatelessWidget {
   final MeasureService svc;
   final VoidCallback onCopied;
   const _History({required this.svc, required this.onCopied});
 
+  Future<void> _delete(BuildContext context, Reading r) async {
+    final index = svc.history.indexOf(r);
+    await svc.deleteReading(r);
+    if (!context.mounted) return;
+    final label = r.name.isEmpty ? svc.format(r, withUnit: true) : r.name;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('Deleted $label'),
+        duration: const Duration(seconds: 4),
+        action: SnackBarAction(
+          label: 'Undo',
+          textColor: C.orange,
+          onPressed: () => svc.restoreReading(r, index),
+        ),
+      ));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final items = svc.history.skip(1).take(4).toList();
-    if (items.isEmpty) return const SizedBox(height: 8);
+    final items = svc.history;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Padding(
-          padding: EdgeInsets.only(bottom: 6, left: 4),
-          child: Text('RECENT',
-              style: TextStyle(color: C.faint, fontSize: 10, letterSpacing: 1.4)),
-        ),
-        for (final r in items)
-          InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: () async {
-              await svc.copyReading(r);
-              onCopied();
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
-              child: Row(children: [
-                Text(svc.format(r, withUnit: true),
-                    style: const TextStyle(
-                        fontSize: 14, fontFeatures: [FontFeature.tabularFigures()])),
-                const SizedBox(width: 8),
-                if (r.scale != 1)
-                  Text('1:${_n(r.scale)}', style: const TextStyle(color: C.faint, fontSize: 12)),
-                const Spacer(),
-                Text(
-                  '${r.time.hour.toString().padLeft(2, '0')}:${r.time.minute.toString().padLeft(2, '0')}:${r.time.second.toString().padLeft(2, '0')}',
-                  style: const TextStyle(color: C.faint, fontSize: 12),
-                ),
-                const SizedBox(width: 8),
-                const Icon(Icons.copy_rounded, size: 14, color: C.faint),
-              ]),
+        Padding(
+          padding: const EdgeInsets.only(left: 4, right: 4, bottom: 6),
+          child: Row(children: [
+            const Expanded(child: Text('NAME', style: _headStyle)),
+            const SizedBox(width: 96, child: Text('VALUE', style: _headStyle, textAlign: TextAlign.right)),
+            const SizedBox(width: 64, child: Text('TIME', style: _headStyle, textAlign: TextAlign.right)),
+            SizedBox(
+              width: 60,
+              child: Text(items.isEmpty ? '' : '${items.length}',
+                  style: _headStyle, textAlign: TextAlign.right),
             ),
-          ),
-        const SizedBox(height: 8),
+          ]),
+        ),
+        const Divider(height: 1, color: C.line),
+        Expanded(
+          child: items.isEmpty
+              ? const Center(
+                  child: Text('Readings appear here', style: TextStyle(color: C.faint, fontSize: 12)),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.only(top: 2, bottom: 8),
+                  itemCount: items.length,
+                  itemBuilder: (context, i) {
+                    final r = items[i];
+                    return _HistoryRow(
+                      key: ObjectKey(r),
+                      svc: svc,
+                      reading: r,
+                      latest: i == 0,
+                      onCopy: () async {
+                        await svc.copyReading(r);
+                        onCopied();
+                      },
+                      onDelete: () => _delete(context, r),
+                    );
+                  },
+                ),
+        ),
       ],
     );
   }
+}
+
+class _HistoryRow extends StatefulWidget {
+  final MeasureService svc;
+  final Reading reading;
+  final bool latest;
+  final VoidCallback onCopy;
+  final VoidCallback onDelete;
+  const _HistoryRow({
+    super.key,
+    required this.svc,
+    required this.reading,
+    required this.latest,
+    required this.onCopy,
+    required this.onDelete,
+  });
+
+  @override
+  State<_HistoryRow> createState() => _HistoryRowState();
+}
+
+class _HistoryRowState extends State<_HistoryRow> {
+  late final TextEditingController _name = TextEditingController(text: widget.reading.name);
+  final _focus = FocusNode();
+  bool _hover = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (!_focus.hasFocus) _commit();
+      setState(() {});
+    });
+  }
+
+  void _commit() {
+    if (_name.text.trim() != widget.reading.name) {
+      widget.svc.renameReading(widget.reading, _name.text);
+    }
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.reading;
+    final t = r.time;
+    final time =
+        '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
+    final editing = _focus.hasFocus;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 1),
+        padding: const EdgeInsets.only(left: 4),
+        decoration: BoxDecoration(
+          color: editing || _hover ? C.surface : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(children: [
+          Expanded(
+            child: TextField(
+              controller: _name,
+              focusNode: _focus,
+              style: const TextStyle(fontSize: 13),
+              cursorColor: C.orange,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _focus.unfocus(),
+              onTapOutside: (_) => _focus.unfocus(),
+              decoration: InputDecoration(
+                isDense: true,
+                filled: false,
+                hintText: _hover || editing ? 'Add name' : '',
+                hintStyle: const TextStyle(color: C.faint, fontSize: 13),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: C.orange)),
+                contentPadding: const EdgeInsets.symmetric(vertical: 8),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 96,
+            child: Tooltip(
+              message: r.scale != 1 ? '${r.mm.toStringAsFixed(2)} mm real · 1:${_n(r.scale)}' : '${r.mm.toStringAsFixed(2)} mm real',
+              child: Text(
+                widget.svc.format(r, withUnit: true),
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: widget.latest ? C.orange : C.text,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 64,
+            child: Text(time,
+                textAlign: TextAlign.right,
+                style: const TextStyle(color: C.faint, fontSize: 12, fontFeatures: [FontFeature.tabularFigures()])),
+          ),
+          const SizedBox(width: 4),
+          _RowIcon(Icons.copy_rounded, 'Copy value', widget.onCopy),
+          _RowIcon(Icons.close_rounded, 'Delete', widget.onDelete, danger: true),
+        ]),
+      ),
+    );
+  }
+}
+
+class _RowIcon extends StatelessWidget {
+  final IconData icon;
+  final String tip;
+  final VoidCallback onTap;
+  final bool danger;
+  const _RowIcon(this.icon, this.tip, this.onTap, {this.danger = false});
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: tip,
+        onPressed: onTap,
+        icon: Icon(icon, size: 15),
+        color: C.faint,
+        hoverColor: (danger ? C.danger : C.orange).withValues(alpha: 0.12),
+        highlightColor: (danger ? C.danger : C.orange).withValues(alpha: 0.2),
+        constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+        padding: EdgeInsets.zero,
+        splashRadius: 14,
+      );
 }
 
 // ---------------------------------------------------------------- footer

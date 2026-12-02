@@ -72,6 +72,7 @@ class LocalApi {
           return await _send(res, 200, {
             'connected': service.link == LinkState.connected,
             'state': service.link.name,
+            'ruler': service.rulerId,
             'battery': service.battery,
             'unit': s.unit.label,
             'scale': '1:${s.scale}',

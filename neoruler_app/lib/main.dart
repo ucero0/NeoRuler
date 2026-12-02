@@ -21,8 +21,8 @@ Future<void> main() async {
     if (window != null) {
       window.title = 'NeoRuler';
       window.titleBarStyle = TitleBarStyle.hidden;
-      window.setSize(const Size(380, 600).toNative(), false);
-      window.minimumSize = const Size(340, 520).toNative();
+      window.setSize(const Size(440, 720).toNative(), false);
+      window.minimumSize = const Size(400, 600).toNative();
       window.isAlwaysOnTop = svc.settings.alwaysOnTop;
       window.center();
       window.show();

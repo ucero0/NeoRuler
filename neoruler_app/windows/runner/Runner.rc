@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.neoruler" "\0"
-            VALUE "FileDescription", "neoruler_app" "\0"
+            VALUE "FileDescription", "NeoRuler" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "neoruler_app" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.neoruler. All rights reserved." "\0"
             VALUE "OriginalFilename", "neoruler_app.exe" "\0"
-            VALUE "ProductName", "neoruler_app" "\0"
+            VALUE "ProductName", "NeoRuler" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END
