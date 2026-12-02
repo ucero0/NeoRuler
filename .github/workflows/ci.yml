@@ -13,7 +13,11 @@ jobs:
       run:
         working-directory: neoruler_app
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+      # window_manager's native code builds even for tests and needs GTK/X11 headers.
+      - name: Linux build dependencies
+        working-directory: .
+        run: sudo apt-get update -q && sudo apt-get install -y -q libgtk-3-dev libx11-dev libxi-dev pkg-config
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
