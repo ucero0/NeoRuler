@@ -127,8 +127,9 @@ jobs:
           EOF
 
       - run: flutter pub get
-      - run: flutter test
 
+      # Tests already ran in CI and in the Windows job; skipping them here avoids
+      # needing the Linux GTK/X11 headers just to run them again.
       - name: Build signed APK
         run: flutter build apk --release --build-name "$VERSION" --build-number "${{ github.run_number }}"
 
