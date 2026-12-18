@@ -1,24 +1,22 @@
 import 'package:flutter/material.dart';
 
-import '../api/local_api.dart';
 import '../services/measure_service.dart';
 import 'theme.dart';
 
-Future<void> showSettings(BuildContext context, MeasureService svc, LocalApi api) {
+Future<void> showSettings(BuildContext context, MeasureService svc) {
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
     backgroundColor: C.surface,
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-    builder: (_) => _SettingsSheet(svc: svc, api: api),
+    builder: (_) => _SettingsSheet(svc: svc),
   );
 }
 
 class _SettingsSheet extends StatefulWidget {
   final MeasureService svc;
-  final LocalApi api;
-  const _SettingsSheet({required this.svc, required this.api});
+  const _SettingsSheet({required this.svc});
 
   @override
   State<_SettingsSheet> createState() => _SettingsSheetState();
@@ -41,9 +39,8 @@ class _SettingsSheetState extends State<_SettingsSheet> {
     super.dispose();
   }
 
-  Future<void> _set(void Function(Settings s) f, {bool restartApi = false}) async {
+  Future<void> _set(void Function(Settings s) f) async {
     await widget.svc.updateSettings(f);
-    if (restartApi) await widget.api.start();
     if (mounted) setState(() {});
   }
 
@@ -106,15 +103,6 @@ class _SettingsSheetState extends State<_SettingsSheet> {
             _Switch('Copy with unit (e.g. "2.00 cm")', s.includeUnit,
                 (v) => _set((s) => s.includeUnit = v)),
             _Switch('Decimal comma (2,00)', s.decimalComma, (v) => _set((s) => s.decimalComma = v)),
-            const SizedBox(height: 12),
-            const _Title('CAD integration API'),
-            _Switch('Enable local API', s.apiEnabled, (v) => _set((s) => s.apiEnabled = v, restartApi: true),
-                hint: widget.api.running
-                    ? 'http://${s.apiLan ? '<this device IP>' : 'localhost'}:${widget.api.port}/measure'
-                    : (widget.api.lastError ?? 'Stopped')),
-            _Switch('Allow network access', s.apiLan, (v) => _set((s) => s.apiLan = v, restartApi: true),
-                hint: 'For the Android app: lets CAD on your PC call this device over Wi-Fi. '
-                    'Requests from the network need ?token=${s.apiToken}'),
           ],
         ),
       ),
@@ -148,8 +136,7 @@ class _Switch extends StatelessWidget {
   final String label;
   final bool value;
   final ValueChanged<bool> onChanged;
-  final String? hint;
-  const _Switch(this.label, this.value, this.onChanged, {this.hint});
+  const _Switch(this.label, this.value, this.onChanged);
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -158,11 +145,6 @@ class _Switch extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(label, style: const TextStyle(fontSize: 14)),
-              if (hint != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: SelectableText(hint!, style: const TextStyle(color: C.faint, fontSize: 12)),
-                ),
             ]),
           ),
           Switch(value: value, onChanged: onChanged),

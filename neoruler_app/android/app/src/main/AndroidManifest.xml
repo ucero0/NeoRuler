@@ -7,8 +7,6 @@
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
-    <!-- Local API for CAD over Wi-Fi -->
-    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="NeoRuler"
         android:name="${applicationName}"

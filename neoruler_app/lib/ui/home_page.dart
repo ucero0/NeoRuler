@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
-import '../api/local_api.dart';
 import '../services/measure_service.dart';
 import 'device_sheet.dart';
 import 'link_style.dart';
@@ -17,8 +16,7 @@ Window? get _window => isDesktop ? WindowManager.instance.getCurrent() : null;
 
 class HomePage extends StatefulWidget {
   final MeasureService svc;
-  final LocalApi api;
-  const HomePage({super.key, required this.svc, required this.api});
+  const HomePage({super.key, required this.svc});
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -79,7 +77,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
             listenable: svc,
             builder: (context, _) => Column(
               children: [
-                _TopBar(svc: svc, api: widget.api, pulse: _pulse),
+                _TopBar(svc: svc, pulse: _pulse),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -106,7 +104,6 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                     ),
                   ),
                 ),
-                _Footer(svc: svc, api: widget.api),
               ],
             ),
           ),
@@ -119,9 +116,8 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
 
 class _TopBar extends StatelessWidget {
   final MeasureService svc;
-  final LocalApi api;
   final Animation<double> pulse;
-  const _TopBar({required this.svc, required this.api, required this.pulse});
+  const _TopBar({required this.svc, required this.pulse});
 
   @override
   Widget build(BuildContext context) {
@@ -164,7 +160,7 @@ class _TopBar extends StatelessWidget {
               },
               active: svc.settings.alwaysOnTop,
             ),
-          _IconBtn(Icons.tune_rounded, 'Settings', () => showSettings(context, svc, api)),
+          _IconBtn(Icons.tune_rounded, 'Settings', () => showSettings(context, svc)),
           if (isDesktop) ...[
             _IconBtn(Icons.remove_rounded, 'Minimize', () => _window?.minimize()),
             _IconBtn(Icons.close_rounded, 'Close', () => _window?.close()), // session ended in main.dart
@@ -579,37 +575,4 @@ class _RowIcon extends StatelessWidget {
         padding: EdgeInsets.zero,
         splashRadius: 14,
       );
-}
-
-// ---------------------------------------------------------------- footer
-
-class _Footer extends StatelessWidget {
-  final MeasureService svc;
-  final LocalApi api;
-  const _Footer({required this.svc, required this.api});
-
-  @override
-  Widget build(BuildContext context) {
-    final s = svc.settings;
-    final text = api.running
-        ? 'API  ${s.apiLan ? 'network' : 'localhost'}:${api.port}'
-        : (api.lastError != null ? 'API error' : 'API off');
-    return Container(
-      height: 30,
-      decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.line))),
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(children: [
-        Container(
-          width: 6,
-          height: 6,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: api.running ? C.orange.withValues(alpha: 0.8) : C.faint,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Text(text, style: const TextStyle(color: C.faint, fontSize: 11)),
-      ]),
-    );
-  }
 }

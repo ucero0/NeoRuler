@@ -7,7 +7,7 @@ Use a Hozo **NeoRuler** smart ruler from your own software over Bluetooth LE, wi
 | [PROTOCOL.md](PROTOCOL.md) | The ruler's BLE message protocol: UUIDs, frame format, commands |
 | [neoruler.py](neoruler.py) | Python reference client (`bleak`): `info`, `listen`, `live`, `watch` |
 | [explore.py](explore.py) | BLE explorer: scan, list services, log notifications |
-| [neoruler_app/](neoruler_app/) | Flutter desktop app (Windows now, Android later): one-click measure, copy to clipboard, local API for CAD |
+| [neoruler_app/](neoruler_app/) | Flutter app (Windows and Android): one-click measure, copy to clipboard, history |
 | [tools/](tools/) | Helpers used during reverse engineering |
 | [captures/](captures/) | Text logs of tests against a real ruler |
 

@@ -34,17 +34,6 @@ class Reading {
   String name; // optional label the user gives the measurement
   Reading(this.mm, this.value, this.unit, this.scale, this.time, {this.name = ''});
 
-  /// API reply.
-  Map<String, dynamic> toJson(String text) => {
-        'mm': mm,
-        'value': value,
-        'unit': unit.label,
-        'scale': '1:${_trim(scale)}',
-        'text': text,
-        'name': name,
-        'time': time.toIso8601String(),
-      };
-
   /// Stored form (shared_preferences).
   Map<String, dynamic> toStore() => {
         'mm': mm,
@@ -71,9 +60,6 @@ class Reading {
   }
 }
 
-String _trim(double v) =>
-    v == v.roundToDouble() ? v.toInt().toString() : v.toString();
-
 class Settings {
   LengthUnit unit = LengthUnit.mm;
   double scale = 1; // drawing scale 1:N
@@ -81,10 +67,6 @@ class Settings {
   bool includeUnit = false; // in the clipboard text
   bool decimalComma = false;
   String? rulerId; // remembered ruler (BLE address); null = first NeoRuler found
-  bool apiEnabled = true;
-  bool apiLan = false; // listen on the network (for Android -> PC CAD)
-  int apiPort = 8765;
-  String apiToken = '';
   bool alwaysOnTop = false;
 
   Future<void> load() async {
@@ -95,15 +77,7 @@ class Settings {
     includeUnit = p.getBool('includeUnit') ?? false;
     decimalComma = p.getBool('decimalComma') ?? false;
     rulerId = p.getString('rulerId');
-    apiEnabled = p.getBool('apiEnabled') ?? true;
-    apiLan = p.getBool('apiLan') ?? false;
-    apiPort = p.getInt('apiPort') ?? 8765;
-    apiToken = p.getString('apiToken') ?? '';
     alwaysOnTop = p.getBool('alwaysOnTop') ?? false;
-    if (apiToken.isEmpty) {
-      apiToken = (DateTime.now().microsecondsSinceEpoch % 1000000).toString().padLeft(6, '0');
-      await p.setString('apiToken', apiToken);
-    }
   }
 
   Future<void> save() async {
@@ -114,15 +88,11 @@ class Settings {
     await p.setBool('includeUnit', includeUnit);
     await p.setBool('decimalComma', decimalComma);
     if (rulerId == null) { await p.remove('rulerId'); } else { await p.setString('rulerId', rulerId!); }
-    await p.setBool('apiEnabled', apiEnabled);
-    await p.setBool('apiLan', apiLan);
-    await p.setInt('apiPort', apiPort);
-    await p.setString('apiToken', apiToken);
     await p.setBool('alwaysOnTop', alwaysOnTop);
   }
 }
 
-/// App state shared by the UI and the local API.
+/// App state shared by the UI.
 class MeasureService extends ChangeNotifier {
   final device = NeoRulerDevice();
   final settings = Settings();
@@ -134,7 +104,7 @@ class MeasureService extends ChangeNotifier {
   final history = <Reading>[];
   Reading? get last => history.isEmpty ? null : history.first;
 
-  Future<void>? _chain; // serialises measurements from UI and API
+  Future<void>? _chain; // serialises measurements
 
   static const _historyKey = 'history';
   static const maxHistory = 200;

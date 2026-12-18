@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
 
-import 'api/local_api.dart';
 import 'services/measure_service.dart';
 import 'ui/home_page.dart';
 import 'ui/theme.dart';
@@ -13,8 +12,6 @@ Future<void> main() async {
 
   final svc = MeasureService();
   await svc.init();
-  final api = LocalApi(svc);
-  await api.start();
 
   if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
     final window = WindowManager.instance.getCurrent();
@@ -35,7 +32,6 @@ Future<void> main() async {
         if (event is WindowCloseRequestedEvent && !closing) {
           event.request.cancel();
           closing = true;
-          await api.stop();
           await svc.shutdown();
           window.close();
         }
@@ -43,19 +39,18 @@ Future<void> main() async {
     }
   }
 
-  runApp(NeoRulerApp(svc: svc, api: api));
+  runApp(NeoRulerApp(svc: svc));
 }
 
 class NeoRulerApp extends StatelessWidget {
   final MeasureService svc;
-  final LocalApi api;
-  const NeoRulerApp({super.key, required this.svc, required this.api});
+  const NeoRulerApp({super.key, required this.svc});
 
   @override
   Widget build(BuildContext context) => MaterialApp(
         title: 'NeoRuler',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
-        home: HomePage(svc: svc, api: api),
+        home: HomePage(svc: svc),
       );
 }
