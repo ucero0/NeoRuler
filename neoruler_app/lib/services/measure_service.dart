@@ -6,6 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ble/neoruler_device.dart';
+import 'csv_export.dart';
+import 'share_text.dart';
+import 'sharer.dart';
 
 /// connected   - green: session active, ready to measure
 /// connecting  - blue, blinking: quick attempts (up to [MeasureService.quickAttempts])
@@ -68,6 +71,7 @@ class Settings {
   bool decimalComma = false;
   String? rulerId; // remembered ruler (BLE address); null = first NeoRuler found
   bool alwaysOnTop = false;
+  ShareOptions share = const ShareOptions(); // what a shared text line contains
 
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
@@ -78,6 +82,11 @@ class Settings {
     decimalComma = p.getBool('decimalComma') ?? false;
     rulerId = p.getString('rulerId');
     alwaysOnTop = p.getBool('alwaysOnTop') ?? false;
+    share = ShareOptions(
+      includeName: p.getBool('shareName') ?? true,
+      includeScale: p.getBool('shareScale') ?? true,
+      includeDateTime: p.getBool('shareDateTime') ?? true,
+    );
   }
 
   Future<void> save() async {
@@ -89,6 +98,9 @@ class Settings {
     await p.setBool('decimalComma', decimalComma);
     if (rulerId == null) { await p.remove('rulerId'); } else { await p.setString('rulerId', rulerId!); }
     await p.setBool('alwaysOnTop', alwaysOnTop);
+    await p.setBool('shareName', share.includeName);
+    await p.setBool('shareScale', share.includeScale);
+    await p.setBool('shareDateTime', share.includeDateTime);
   }
 }
 
@@ -96,6 +108,9 @@ class Settings {
 class MeasureService extends ChangeNotifier {
   final device = NeoRulerDevice();
   final settings = Settings();
+  final Sharer sharer;
+
+  MeasureService({this.sharer = const SystemSharer()});
 
   LinkState link = LinkState.connecting;
   int? battery; // 0..4
@@ -320,6 +335,42 @@ class MeasureService extends ChangeNotifier {
 
   Future<void> copyReading(Reading r) =>
       Clipboard.setData(ClipboardData(text: clipboardText(r)));
+
+  // ---- Sharing (mobile) -------------------------------------------------------
+
+  /// Shared text always carries the unit: a bare number is ambiguous.
+  ShareText get shareText => ShareText((r) => format(r, withUnit: true), options: settings.share);
+
+  /// Opens the share sheet with one measurement. See [Sharer.share].
+  Future<void> shareReading(Reading r, {Rect? origin}) => sharer.share(
+        text: shareText.line(r),
+        subject: ShareText.subject(DateTime.now()),
+        origin: origin,
+      );
+
+  /// Opens the share sheet with [readings] (the history or a selection of
+  /// it) as one message, in the order given.
+  Future<void> shareReadings(List<Reading> readings, {Rect? origin}) {
+    final now = DateTime.now();
+    return sharer.share(
+      text: shareText.list(readings, date: now),
+      subject: ShareText.subject(now),
+      origin: origin,
+    );
+  }
+
+  /// Opens the share sheet with [readings] as a CSV file (US-5).
+  Future<void> shareReadingsCsv(List<Reading> readings, {Rect? origin}) {
+    final now = DateTime.now();
+    final csv = CsvExport(decimals: settings.decimals, decimalComma: settings.decimalComma);
+    return sharer.shareFile(
+      bytes: CsvExport.encode(csv.build(readings)),
+      fileName: CsvExport.fileName(now),
+      mimeType: CsvExport.mimeType,
+      subject: ShareText.subject(now),
+      origin: origin,
+    );
+  }
 
   Future<void> updateSettings(void Function(Settings s) change) async {
     change(settings);
