@@ -104,7 +104,7 @@ class MeasureService extends ChangeNotifier {
   final history = <Reading>[];
   Reading? get last => history.isEmpty ? null : history.first;
 
-  Future<void>? _chain; // serialises measurements
+  Future<void>? _chain; // serialises measurements (two key presses in one tick)
 
   static const _historyKey = 'history';
   static const maxHistory = 200;
@@ -286,15 +286,16 @@ class MeasureService extends ChangeNotifier {
 
   String clipboardText(Reading r) => format(r, withUnit: settings.includeUnit);
 
-  /// Takes one measurement. Measurements are queued, never run in parallel.
-  Future<Reading> measure({bool copy = true}) {
+  /// Takes one measurement and copies it. Measurements are queued, never run
+  /// in parallel.
+  Future<Reading> measure() {
     final prev = _chain ?? Future.value();
-    final next = prev.catchError((_) {}).then((_) => _measure(copy));
+    final next = prev.catchError((_) {}).then((_) => _measure());
     _chain = next.then((_) {}, onError: (_) {});
     return next;
   }
 
-  Future<Reading> _measure(bool copy) async {
+  Future<Reading> _measure() async {
     busy = true;
     error = null;
     notifyListeners();
@@ -306,7 +307,7 @@ class MeasureService extends ChangeNotifier {
       final r = Reading(mm, convert(mm), settings.unit, settings.scale, DateTime.now());
       history.insert(0, r);
       if (history.length > maxHistory) history.removeLast();
-      if (copy) await Clipboard.setData(ClipboardData(text: clipboardText(r)));
+      await Clipboard.setData(ClipboardData(text: clipboardText(r)));
       unawaited(_saveHistory()); // after the copy, never in its way
       return r;
     } catch (e) {

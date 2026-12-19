@@ -29,12 +29,10 @@ class NeoRulerDevice {
   final _assembler = FrameAssembler();
   final _waiters = <String, List<Completer<Frame>>>{};
 
-  /// Recent protocol events with timestamps (served at GET /debug).
-  final log = <String>[];
+  /// Protocol trace with timestamps, printed in debug builds only.
   final _clock = Stopwatch()..start();
   void _log(String s) {
-    log.add('${(_clock.elapsedMilliseconds / 1000).toStringAsFixed(3)}s $s');
-    if (log.length > 60) log.removeAt(0);
+    if (kDebugMode) debugPrint('${(_clock.elapsedMilliseconds / 1000).toStringAsFixed(3)}s $s');
   }
 
   /// Called with false when the ruler drops the connection.

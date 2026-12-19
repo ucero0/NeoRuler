@@ -37,10 +37,11 @@ android {
     // `flutter run --release` and CI builds still work.
     val keyProps = Properties()
     val keyFile = rootProject.file("key.properties")
-    if (keyFile.exists()) keyFile.inputStream().use { keyProps.load(it) }
+    val hasKey = keyFile.exists()
+    if (hasKey) keyFile.inputStream().use { keyProps.load(it) }
 
     signingConfigs {
-        if (keyFile.exists()) {
+        if (hasKey) {
             create("release") {
                 keyAlias = keyProps.getProperty("keyAlias")
                 keyPassword = keyProps.getProperty("keyPassword")
@@ -52,8 +53,7 @@ android {
 
     buildTypes {
         release {
-            signingConfig = if (keyFile.exists()) signingConfigs.getByName("release")
-                            else signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 }

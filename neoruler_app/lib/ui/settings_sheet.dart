@@ -142,11 +142,7 @@ class _Switch extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: const TextStyle(fontSize: 14)),
-            ]),
-          ),
+          Expanded(child: Text(label, style: const TextStyle(fontSize: 14))),
           Switch(value: value, onChanged: onChanged),
         ]),
       );
