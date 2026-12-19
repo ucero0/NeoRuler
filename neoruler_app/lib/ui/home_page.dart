@@ -12,6 +12,9 @@ import 'theme.dart';
 
 final bool isDesktop = Platform.isWindows || Platform.isLinux || Platform.isMacOS;
 
+/// Below this body height the fixed layout would be cut off.
+const double _minFixedHeight = 520;
+
 Window? get _window => isDesktop ? WindowManager.instance.getCurrent() : null;
 
 class HomePage extends StatefulWidget {
@@ -79,29 +82,39 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
               children: [
                 _TopBar(svc: svc, pulse: _pulse),
                 Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Column(
-                      children: [
-                        const SizedBox(height: 28),
-                        _ReadingView(svc: svc, glow: _glow, copied: _copied),
-                        const SizedBox(height: 32),
-                        _MeasureButton(busy: svc.busy, glow: _glow, onTap: _measure),
-                        const SizedBox(height: 14),
-                        SizedBox(
-                          height: 18,
-                          child: Text(
-                            svc.error ?? svc.link.hint,
-                            style: TextStyle(
-                                color: svc.error != null ? C.danger : C.faint, fontSize: 12),
-                            textAlign: TextAlign.center,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                  // Short screens (Z Flip cover screen, landscape): the whole
+                  // page scrolls. Taller ones: only the history scrolls.
+                  child: SafeArea(
+                    top: false,
+                    child: LayoutBuilder(builder: (context, box) {
+                      final short = box.maxHeight < _minFixedHeight;
+                      final history = _History(svc: svc, onCopied: _flashCopied, inPage: short);
+                      final content = Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Column(
+                          children: [
+                            SizedBox(height: short ? 8 : 28),
+                            _ReadingView(svc: svc, glow: _glow, copied: _copied),
+                            SizedBox(height: short ? 16 : 32),
+                            _MeasureButton(busy: svc.busy, glow: _glow, onTap: _measure),
+                            const SizedBox(height: 14),
+                            SizedBox(
+                              height: 18,
+                              child: Text(
+                                svc.error ?? svc.link.hint,
+                                style: TextStyle(
+                                    color: svc.error != null ? C.danger : C.faint, fontSize: 12),
+                                textAlign: TextAlign.center,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            if (short) history else Expanded(child: history),
+                          ],
                         ),
-                        const SizedBox(height: 20),
-                        Expanded(child: _History(svc: svc, onCopied: _flashCopied)),
-                      ],
-                    ),
+                      );
+                      return short ? SingleChildScrollView(child: content) : content;
+                    }),
                   ),
                 ),
               ],
@@ -368,11 +381,13 @@ class _MeasureButtonState extends State<_MeasureButton> {
 
 const _headStyle = TextStyle(color: C.faint, fontSize: 10, letterSpacing: 1.4);
 
-/// History table: optional name, value, time, copy, delete. Scrolls.
+/// History table: optional name, value, time, copy, delete. Scrolls, unless
+/// [inPage], where it grows to its full height inside the scrolling page.
 class _History extends StatelessWidget {
   final MeasureService svc;
   final VoidCallback onCopied;
-  const _History({required this.svc, required this.onCopied});
+  final bool inPage;
+  const _History({required this.svc, required this.onCopied, this.inPage = false});
 
   Future<void> _delete(BuildContext context, Reading r) async {
     final index = svc.history.indexOf(r);
@@ -395,6 +410,33 @@ class _History extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = svc.history;
+    final list = items.isEmpty
+        ? const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Center(
+              child: Text('Readings appear here', style: TextStyle(color: C.faint, fontSize: 12)),
+            ),
+          )
+        : ListView.builder(
+            shrinkWrap: inPage,
+            physics: inPage ? const NeverScrollableScrollPhysics() : null,
+            padding: const EdgeInsets.only(top: 2, bottom: 8),
+            itemCount: items.length,
+            itemBuilder: (context, i) {
+              final r = items[i];
+              return _HistoryRow(
+                key: ObjectKey(r),
+                svc: svc,
+                reading: r,
+                latest: i == 0,
+                onCopy: () async {
+                  await svc.copyReading(r);
+                  onCopied();
+                },
+                onDelete: () => _delete(context, r),
+              );
+            },
+          );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -412,30 +454,7 @@ class _History extends StatelessWidget {
           ]),
         ),
         const Divider(height: 1, color: C.line),
-        Expanded(
-          child: items.isEmpty
-              ? const Center(
-                  child: Text('Readings appear here', style: TextStyle(color: C.faint, fontSize: 12)),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.only(top: 2, bottom: 8),
-                  itemCount: items.length,
-                  itemBuilder: (context, i) {
-                    final r = items[i];
-                    return _HistoryRow(
-                      key: ObjectKey(r),
-                      svc: svc,
-                      reading: r,
-                      latest: i == 0,
-                      onCopy: () async {
-                        await svc.copyReading(r);
-                        onCopied();
-                      },
-                      onDelete: () => _delete(context, r),
-                    );
-                  },
-                ),
-        ),
+        if (inPage) list else Expanded(child: list),
       ],
     );
   }
