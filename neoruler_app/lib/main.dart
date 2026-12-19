@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'services/measure_service.dart';
+import 'services/update_service.dart';
 import 'ui/home_page.dart';
 import 'ui/theme.dart';
 
@@ -12,6 +14,7 @@ Future<void> main() async {
 
   final svc = MeasureService();
   await svc.init();
+  final updates = UpdateService();
 
   if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
     final window = WindowManager.instance.getCurrent();
@@ -39,18 +42,20 @@ Future<void> main() async {
     }
   }
 
-  runApp(NeoRulerApp(svc: svc));
+  runApp(NeoRulerApp(svc: svc, updates: updates));
+  unawaited(updates.start()); // after the window shows; checks GitHub in the background
 }
 
 class NeoRulerApp extends StatelessWidget {
   final MeasureService svc;
-  const NeoRulerApp({super.key, required this.svc});
+  final UpdateService? updates;
+  const NeoRulerApp({super.key, required this.svc, this.updates});
 
   @override
   Widget build(BuildContext context) => MaterialApp(
         title: 'NeoRuler',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
-        home: HomePage(svc: svc),
+        home: HomePage(svc: svc, updates: updates),
       );
 }
