@@ -1,23 +1,25 @@
 import 'package:flutter/material.dart';
 
 import '../services/measure_service.dart';
+import '../services/update_service.dart';
 import 'platform.dart';
 import 'theme.dart';
 
-Future<void> showSettings(BuildContext context, MeasureService svc) {
+Future<void> showSettings(BuildContext context, MeasureService svc, {UpdateService? updates}) {
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
     backgroundColor: C.surface,
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-    builder: (_) => _SettingsSheet(svc: svc),
+    builder: (_) => _SettingsSheet(svc: svc, version: updates?.current),
   );
 }
 
 class _SettingsSheet extends StatefulWidget {
   final MeasureService svc;
-  const _SettingsSheet({required this.svc});
+  final Version? version;
+  const _SettingsSheet({required this.svc, this.version});
 
   @override
   State<_SettingsSheet> createState() => _SettingsSheetState();
@@ -119,6 +121,13 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                   (v) => _set((s) => s.share = s.share.copyWith(includeDateTime: v))),
               const _Label('Example'),
               Text(widget.svc.shareText.line(_example), style: const TextStyle(color: C.faint, fontSize: 13)),
+            ],
+            if (widget.version != null) ...[
+              const SizedBox(height: 12),
+              Center(
+                child: Text('NeoRuler ${widget.version}',
+                    style: const TextStyle(color: C.faint, fontSize: 12)),
+              ),
             ],
           ],
         ),

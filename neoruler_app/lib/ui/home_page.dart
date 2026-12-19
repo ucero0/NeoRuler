@@ -7,12 +7,14 @@ import 'package:window_manager/window_manager.dart';
 import '../services/measure_service.dart';
 import '../services/sharer.dart';
 import '../services/text_format.dart';
+import '../services/update_service.dart';
 import 'device_sheet.dart';
 import 'link_style.dart';
 import 'platform.dart';
 import 'reading_selection.dart';
 import 'settings_sheet.dart';
 import 'theme.dart';
+import 'update_dialog.dart';
 
 final bool isDesktop = Platform.isWindows || Platform.isLinux || Platform.isMacOS;
 
@@ -27,7 +29,8 @@ Window? get _window => isDesktop ? WindowManager.instance.getCurrent() : null;
 
 class HomePage extends StatefulWidget {
   final MeasureService svc;
-  const HomePage({super.key, required this.svc});
+  final UpdateService? updates;
+  const HomePage({super.key, required this.svc, this.updates});
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -89,10 +92,10 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
           selection: _selection,
           child: Scaffold(
             body: ListenableBuilder(
-              listenable: Listenable.merge([svc, _selection]),
+              listenable: Listenable.merge([svc, _selection, widget.updates]),
               builder: (context, _) => Column(
                 children: [
-                  _TopBar(svc: svc, pulse: _pulse),
+                  _TopBar(svc: svc, updates: widget.updates, pulse: _pulse),
                   Expanded(
                     // Short screens (Z Flip cover screen, landscape): the whole
                     // page scrolls. Taller ones: only the history scrolls.
@@ -169,8 +172,9 @@ class _BackLeavesSelection extends StatelessWidget {
 
 class _TopBar extends StatelessWidget {
   final MeasureService svc;
+  final UpdateService? updates;
   final Animation<double> pulse;
-  const _TopBar({required this.svc, required this.pulse});
+  const _TopBar({required this.svc, this.updates, required this.pulse});
 
   @override
   Widget build(BuildContext context) {
@@ -202,7 +206,22 @@ class _TopBar extends StatelessWidget {
               ),
             ),
           ),
-          const Spacer(),
+          // An update takes the free space, so it can show its label only when that fits.
+          if (updates?.visible case final r?)
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: LayoutBuilder(
+                  builder: (context, box) => _UpdateBtn(
+                    release: r,
+                    maxWidth: box.maxWidth,
+                    onTap: () => showUpdateDialog(context, updates!, svc),
+                  ),
+                ),
+              ),
+            )
+          else
+            const Spacer(),
           if (isDesktop)
             _IconBtn(
               svc.settings.alwaysOnTop ? Icons.push_pin_rounded : Icons.push_pin_outlined,
@@ -213,7 +232,7 @@ class _TopBar extends StatelessWidget {
               },
               active: svc.settings.alwaysOnTop,
             ),
-          _IconBtn(Icons.tune_rounded, 'Settings', () => showSettings(context, svc)),
+          _IconBtn(Icons.tune_rounded, 'Settings', () => showSettings(context, svc, updates: updates)),
           if (isDesktop) ...[
             _IconBtn(Icons.remove_rounded, 'Minimize', () => _window?.minimize()),
             _IconBtn(Icons.close_rounded, 'Close', () => _window?.close()), // session ended in main.dart
@@ -248,6 +267,46 @@ class _Battery extends StatelessWidget {
             ),
         ]),
       );
+}
+
+/// Orange "new version" control in the header; opens the update dialog.
+class _UpdateBtn extends StatelessWidget {
+  final ReleaseInfo release;
+  final double maxWidth;
+  final VoidCallback onTap;
+  const _UpdateBtn({required this.release, required this.maxWidth, required this.onTap});
+
+  static const _style = TextStyle(color: C.orange, fontSize: 12, fontWeight: FontWeight.w600);
+  static const _iconWidth = 34.0; // 18 icon + 2 x 8 padding
+
+  @override
+  Widget build(BuildContext context) {
+    final label = 'v${release.version}';
+    final labelWidth = (TextPainter(
+      text: TextSpan(text: label, style: _style),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout())
+        .width;
+    final showLabel = _iconWidth + 4 + labelWidth <= maxWidth;
+    return Tooltip(
+        message: 'NeoRuler ${release.version} is available — click to update',
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.system_update_alt_rounded, size: 18, color: C.orange),
+              if (showLabel) ...[
+                const SizedBox(width: 4),
+                Text(label, style: _style),
+              ],
+            ]),
+          ),
+        ),
+      );
+  }
 }
 
 class _IconBtn extends StatelessWidget {
