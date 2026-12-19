@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:universal_ble/universal_ble.dart';
 
-import '../protocol/neoruler_protocol.dart';
+import 'neoruler_protocol.dart';
 
 class NearbyRuler {
   final String id; // BLE address
