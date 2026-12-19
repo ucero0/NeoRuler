@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:neoruler_app/services/measure_service.dart';
-import 'package:neoruler_app/services/update_service.dart';
-import 'package:neoruler_app/ui/home_page.dart';
-import 'package:neoruler_app/ui/theme.dart';
+import 'package:neoruler_app/platforms/windows/update_service.dart';
+import 'package:neoruler_app/shared/services/measure_service.dart';
+import 'package:neoruler_app/shared/ui/home_page.dart';
+import 'package:neoruler_app/shared/ui/theme.dart';
 
 const tip = 'NeoRuler 1.3.0 is available — click to update';
 

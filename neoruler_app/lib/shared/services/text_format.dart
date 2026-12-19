@@ -1,4 +1,4 @@
-/// Small text helpers shared by the share text and the CSV export.
+/// Small text helpers for the history, the share text and the CSV export.
 library;
 
 /// `50` rather than `50.0`; keeps real fractions such as `2.5`.

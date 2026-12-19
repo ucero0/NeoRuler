@@ -3,8 +3,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
+
+import '../../shared/services/measure_service.dart';
+import '../../shared/ui/updates.dart';
+import 'update_dialog.dart';
 
 /// A release version: major.minor.patch. A leading `v` and a `+build` suffix are ignored.
 @immutable
@@ -123,7 +128,7 @@ Future<void> openUrl(Uri url) async {
 enum UpdatePhase { idle, downloading, installing, failed }
 
 /// Checks GitHub for a newer desktop release and installs it.
-class UpdateService extends ChangeNotifier {
+class UpdateService extends ChangeNotifier implements Updates {
   final http.Client _client;
   final Duration timeout;
 
@@ -151,6 +156,15 @@ class UpdateService extends ChangeNotifier {
 
   /// The update to show in the header: hidden after "Later" until the next start.
   ReleaseInfo? get visible => _dismissed ? null : _available;
+
+  @override
+  String? get currentVersion => current?.toString();
+
+  @override
+  String? get offeredVersion => visible?.version.toString();
+
+  @override
+  Future<void> show(BuildContext context, MeasureService svc) => showUpdateDialog(context, this, svc);
 
   void dismiss() {
     _dismissed = true;

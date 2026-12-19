@@ -110,7 +110,8 @@ class MeasureService extends ChangeNotifier {
   final settings = Settings();
   final Sharer sharer;
 
-  MeasureService({this.sharer = const SystemSharer()});
+  /// [sharer]: the platform's share sheet; none by default.
+  MeasureService({this.sharer = const NoSharer()});
 
   LinkState link = LinkState.connecting;
   int? battery; // 0..4

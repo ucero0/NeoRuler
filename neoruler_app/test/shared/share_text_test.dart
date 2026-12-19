@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:neoruler_app/services/measure_service.dart';
-import 'package:neoruler_app/services/share_text.dart';
+import 'package:neoruler_app/shared/services/measure_service.dart';
+import 'package:neoruler_app/shared/services/share_text.dart';
 
 /// Formats values the way the app does with 2 decimals and a decimal point.
 String twoDecimals(Reading r) => '${r.value.toStringAsFixed(2)} ${r.unit.label}';

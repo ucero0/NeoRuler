@@ -4,19 +4,24 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
 
-import 'services/measure_service.dart';
-import 'services/update_service.dart';
-import 'ui/home_page.dart';
-import 'ui/theme.dart';
+import 'platforms/android/sharer.dart';
+import 'platforms/windows/update_service.dart';
+import 'shared/services/measure_service.dart';
+import 'shared/services/sharer.dart';
+import 'shared/ui/home_page.dart';
+import 'shared/ui/platform.dart';
+import 'shared/ui/theme.dart';
+import 'shared/ui/updates.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  final svc = MeasureService();
+  final svc = MeasureService(sharer: canShare ? const SystemSharer() : const NoSharer());
   await svc.init();
-  final updates = UpdateService();
+  // Releases ship a Windows installer only.
+  final updates = Platform.isWindows ? UpdateService() : null;
 
-  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+  if (isDesktop) {
     final window = WindowManager.instance.getCurrent();
     if (window != null) {
       window.title = 'NeoRuler';
@@ -43,12 +48,12 @@ Future<void> main() async {
   }
 
   runApp(NeoRulerApp(svc: svc, updates: updates));
-  unawaited(updates.start()); // after the window shows; checks GitHub in the background
+  if (updates != null) unawaited(updates.start()); // after the window shows; checks GitHub in the background
 }
 
 class NeoRulerApp extends StatelessWidget {
   final MeasureService svc;
-  final UpdateService? updates;
+  final Updates? updates;
   const NeoRulerApp({super.key, required this.svc, this.updates});
 
   @override

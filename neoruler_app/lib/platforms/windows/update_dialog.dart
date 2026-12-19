@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../services/measure_service.dart';
-import '../services/update_service.dart';
-import 'theme.dart';
+import '../../shared/services/measure_service.dart';
+import '../../shared/ui/theme.dart';
+import 'update_service.dart';
 
 /// "NeoRuler x.y.z is available": release notes, then download, install and restart.
 Future<void> showUpdateDialog(BuildContext context, UpdateService updates, MeasureService svc) =>

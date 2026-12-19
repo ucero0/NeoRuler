@@ -10,13 +10,18 @@ One-click measurement from a Hozo NeoRuler over Bluetooth LE. The reading is con
 - Keys: **Space / Enter** measure (not while typing a name).
 
 ## Layout
+Code every platform can use lives in `lib/shared/`. `lib/platforms/android/` and `lib/platforms/windows/` hold only code tied to that one platform: a new platform (iOS, macOS, ...) gets its own folder and reuses nothing from them, so anything platform-neutral belongs in `shared/`. `test/` mirrors this. (The native `android/` and `windows/` projects stay at the app root: Flutter expects them there.)
+
 | Path | What |
 |---|---|
-| `lib/protocol/neoruler_protocol.dart` | Frames, checksum, decoding. Pure Dart; port this to another language if needed |
-| `lib/ble/neoruler_device.dart` | Bluetooth (universal_ble): scan, connect, request/reply, `measureOnce()` |
-| `lib/services/measure_service.dart` | State, settings, unit/scale conversion, clipboard, history |
-| `lib/ui/` | Dark/orange UI |
-| `test/widget_test.dart` | Protocol tests using frames captured from the real ruler |
+| `lib/shared/protocol/neoruler_protocol.dart` | Frames, checksum, decoding. Pure Dart; port this to another language if needed |
+| `lib/shared/ble/neoruler_device.dart` | Bluetooth (universal_ble): scan, connect, request/reply, `measureOnce()` |
+| `lib/shared/services/measure_service.dart` | State, settings, unit/scale conversion, clipboard, history |
+| `lib/shared/ui/` | Dark/orange UI; `updates.dart` is the interface a platform implements to offer app updates |
+| `lib/shared/services/` | Also: share text, CSV export, the `Sharer` interface |
+| `lib/platforms/android/` | The real share sheet (share_plus) |
+| `lib/platforms/windows/` | In-app update from GitHub releases (installer download, update dialog) |
+| `test/shared/protocol_test.dart` | Protocol tests using frames captured from the real ruler |
 
 ## Run / build
 ```

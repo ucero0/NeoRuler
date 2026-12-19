@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
@@ -7,16 +5,13 @@ import 'package:window_manager/window_manager.dart';
 import '../services/measure_service.dart';
 import '../services/sharer.dart';
 import '../services/text_format.dart';
-import '../services/update_service.dart';
 import 'device_sheet.dart';
 import 'link_style.dart';
 import 'platform.dart';
 import 'reading_selection.dart';
 import 'settings_sheet.dart';
 import 'theme.dart';
-import 'update_dialog.dart';
-
-final bool isDesktop = Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+import 'updates.dart';
 
 /// Below this body height the fixed layout would be cut off.
 const double _minFixedHeight = 520;
@@ -29,7 +24,7 @@ Window? get _window => isDesktop ? WindowManager.instance.getCurrent() : null;
 
 class HomePage extends StatefulWidget {
   final MeasureService svc;
-  final UpdateService? updates;
+  final Updates? updates;
   const HomePage({super.key, required this.svc, this.updates});
 
   @override
@@ -172,7 +167,7 @@ class _BackLeavesSelection extends StatelessWidget {
 
 class _TopBar extends StatelessWidget {
   final MeasureService svc;
-  final UpdateService? updates;
+  final Updates? updates;
   final Animation<double> pulse;
   const _TopBar({required this.svc, this.updates, required this.pulse});
 
@@ -207,15 +202,15 @@ class _TopBar extends StatelessWidget {
             ),
           ),
           // An update takes the free space, so it can show its label only when that fits.
-          if (updates?.visible case final r?)
+          if (updates?.offeredVersion case final v?)
             Expanded(
               child: Align(
                 alignment: Alignment.centerRight,
                 child: LayoutBuilder(
                   builder: (context, box) => _UpdateBtn(
-                    release: r,
+                    version: v,
                     maxWidth: box.maxWidth,
-                    onTap: () => showUpdateDialog(context, updates!, svc),
+                    onTap: () => updates!.show(context, svc),
                   ),
                 ),
               ),
@@ -271,17 +266,17 @@ class _Battery extends StatelessWidget {
 
 /// Orange "new version" control in the header; opens the update dialog.
 class _UpdateBtn extends StatelessWidget {
-  final ReleaseInfo release;
+  final String version;
   final double maxWidth;
   final VoidCallback onTap;
-  const _UpdateBtn({required this.release, required this.maxWidth, required this.onTap});
+  const _UpdateBtn({required this.version, required this.maxWidth, required this.onTap});
 
   static const _style = TextStyle(color: C.orange, fontSize: 12, fontWeight: FontWeight.w600);
   static const _iconWidth = 34.0; // 18 icon + 2 x 8 padding
 
   @override
   Widget build(BuildContext context) {
-    final label = 'v${release.version}';
+    final label = 'v$version';
     final labelWidth = (TextPainter(
       text: TextSpan(text: label, style: _style),
       textDirection: TextDirection.ltr,
@@ -290,7 +285,7 @@ class _UpdateBtn extends StatelessWidget {
         .width;
     final showLabel = _iconWidth + 4 + labelWidth <= maxWidth;
     return Tooltip(
-        message: 'NeoRuler ${release.version} is available — click to update',
+        message: 'NeoRuler $version is available — click to update',
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: onTap,
@@ -775,8 +770,7 @@ class _HistoryRowState extends State<_HistoryRow> {
   Widget build(BuildContext context) {
     final r = widget.reading;
     final t = r.time;
-    final time =
-        '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
+    final time = '${twoDigits(t.hour)}:${twoDigits(t.minute)}:${twoDigits(t.second)}';
     final editing = _focus.hasFocus;
     final selected = widget.selected;
     final selecting = selected != null;

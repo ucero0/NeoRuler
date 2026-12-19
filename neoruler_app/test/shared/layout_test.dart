@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:neoruler_app/services/measure_service.dart';
-import 'package:neoruler_app/ui/home_page.dart';
-import 'package:neoruler_app/ui/theme.dart';
+import 'package:neoruler_app/shared/services/measure_service.dart';
+import 'package:neoruler_app/shared/ui/home_page.dart';
+import 'package:neoruler_app/shared/ui/theme.dart';
 
 void main() {
   // Z Flip 5 cover screen (748x720 px) and a short landscape window.

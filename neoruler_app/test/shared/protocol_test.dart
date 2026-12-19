@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:neoruler_app/protocol/neoruler_protocol.dart';
+import 'package:neoruler_app/shared/protocol/neoruler_protocol.dart';
 
 Uint8List b(String s) => Uint8List.fromList(ascii.encode(s));
 

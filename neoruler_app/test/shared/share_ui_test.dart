@@ -3,10 +3,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:neoruler_app/services/measure_service.dart';
-import 'package:neoruler_app/services/sharer.dart';
-import 'package:neoruler_app/ui/home_page.dart';
-import 'package:neoruler_app/ui/theme.dart';
+import 'package:neoruler_app/shared/services/measure_service.dart';
+import 'package:neoruler_app/shared/services/sharer.dart';
+import 'package:neoruler_app/shared/ui/home_page.dart';
+import 'package:neoruler_app/shared/ui/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Records what the app asked to share instead of opening a share sheet.

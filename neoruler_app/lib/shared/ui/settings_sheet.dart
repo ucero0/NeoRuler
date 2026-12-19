@@ -1,24 +1,24 @@
 import 'package:flutter/material.dart';
 
 import '../services/measure_service.dart';
-import '../services/update_service.dart';
 import 'platform.dart';
 import 'theme.dart';
+import 'updates.dart';
 
-Future<void> showSettings(BuildContext context, MeasureService svc, {UpdateService? updates}) {
+Future<void> showSettings(BuildContext context, MeasureService svc, {Updates? updates}) {
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
     backgroundColor: C.surface,
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-    builder: (_) => _SettingsSheet(svc: svc, version: updates?.current),
+    builder: (_) => _SettingsSheet(svc: svc, version: updates?.currentVersion),
   );
 }
 
 class _SettingsSheet extends StatefulWidget {
   final MeasureService svc;
-  final Version? version;
+  final String? version;
   const _SettingsSheet({required this.svc, this.version});
 
   @override

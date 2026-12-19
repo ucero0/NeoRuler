@@ -8,7 +8,7 @@ header. One click downloads the new installer and updates the app in place, then
   `NeoRuler-Setup-<version>.exe` (Inno Setup), a portable ZIP and an Android APK.
 - The installer has a fixed `AppId`, so running a newer one upgrades in place.
   `CloseApplications=yes` closes a running NeoRuler first.
-- The header (`lib/ui/home_page.dart`) is: device chip · spacer · pin · settings · minimize · close.
+- The header (`lib/shared/ui/home_page.dart`) is: device chip · spacer · pin · settings · minimize · close.
 - The app cannot read its own version at runtime yet. CI passes `--build-name <tag>`,
   but nothing in Dart reads it.
 
