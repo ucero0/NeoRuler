@@ -1,6 +1,0 @@
-NeoRuler at A1:46:53:68:48:39
-   6.594s  -> ABB601B7
-   6.739s  ABB601B7                 DATA SWITCH -> ON
-Live mode 45s - roll the ruler ...
-  52.247s  -> ABB600B6
-  52.527s  ABB600B6                 DATA SWITCH -> OFF
