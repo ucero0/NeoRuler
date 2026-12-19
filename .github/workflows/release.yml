@@ -35,8 +35,8 @@ jobs:
           "VERSION=$v" >> $env:GITHUB_ENV
 
       - run: flutter pub get
-      - run: flutter test
 
+      # Tests run in CI on every PR and push to main; not repeated here.
       - name: Build Windows release
         run: flutter build windows --release --build-name $env:VERSION --build-number ${{ github.run_number }}
 
@@ -124,8 +124,7 @@ jobs:
 
       - run: flutter pub get
 
-      # Tests already ran in CI and in the Windows job; skipping them here avoids
-      # needing the Linux GTK/X11 headers just to run them again.
+      # Tests already ran in CI; not repeated here.
       - name: Build signed APK
         run: |
           flutter build apk --release --build-name "$VERSION" --build-number "${{ github.run_number }}"
