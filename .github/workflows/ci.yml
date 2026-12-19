@@ -6,6 +6,11 @@ on:
     branches: [main]
   pull_request:
 
+# A newer push to the same PR cancels its run still in progress (main runs all).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   flutter:
     runs-on: ubuntu-latest
@@ -39,10 +44,21 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      # Caches the Gradle distribution, dependencies and build cache
+      # (saved from main, reused by PRs and tag builds).
+      - uses: gradle/actions/setup-gradle@v4
+      # The NDK and CMake that Flutter's Gradle plugin installs on every run.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/android/sdk/ndk/28.2.*
+            /usr/local/lib/android/sdk/cmake/3.22.1
+          key: android-ndk-cmake-flutter-3.50.1
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: 3.50.1
           cache: true
       - run: flutter pub get
-      - run: flutter build apk --debug
+      # One ABI is enough to prove it compiles; three triples the native build.
+      - run: flutter build apk --debug --target-platform android-arm64
