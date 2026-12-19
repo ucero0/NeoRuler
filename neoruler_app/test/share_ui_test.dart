@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,12 +11,25 @@ import 'package:neoruler_app/ui/theme.dart';
 /// Records what the app asked to share instead of opening a share sheet.
 class FakeSharer implements Sharer {
   final shared = <({String text, String subject})>[];
+  final files = <({List<int> bytes, String fileName, String mimeType, String subject})>[];
   bool fail = false;
 
   @override
   Future<void> share({required String text, required String subject, Rect? origin}) async {
     if (fail) throw const ShareUnavailableException();
     shared.add((text: text, subject: subject));
+  }
+
+  @override
+  Future<void> shareFile({
+    required List<int> bytes,
+    required String fileName,
+    required String mimeType,
+    required String subject,
+    Rect? origin,
+  }) async {
+    if (fail) throw const ShareUnavailableException();
+    files.add((bytes: bytes, fileName: fileName, mimeType: mimeType, subject: subject));
   }
 }
 
@@ -29,6 +44,14 @@ Future<MeasureService> pumpHome(WidgetTester tester, FakeSharer sharer, {int rea
   await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: HomePage(svc: svc)));
   await tester.pump(const Duration(milliseconds: 500));
   return svc;
+}
+
+/// Lets a bottom sheet open or close: one frame starts the animation, the
+/// next ends it. The home page pulses forever, so `pumpAndSettle` would
+/// never return.
+Future<void> pumpSheet(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
 }
 
 /// Runs [body] as if the app were on [platform], restoring it afterwards.
@@ -70,11 +93,37 @@ void main() {
       await pumpHome(tester, sharer);
 
       await tester.tap(find.byTooltip('Share all'));
-      await tester.pump();
+      await pumpSheet(tester);
+      await tester.tap(find.text('As text'));
+      await pumpSheet(tester);
 
       final lines = sharer.shared.single.text.split('\n');
       expect(lines.first, startsWith('NeoRuler measurements – '));
       expect(lines.skip(2), ['10.00 mm — 19/12/2026 10:42', '11.00 mm — 19/12/2026 10:42']);
+    });
+  });
+
+  testWidgets('US-5 shares all measurements as a CSV file', (tester) async {
+    await onPlatform(TargetPlatform.android, () async {
+      final sharer = FakeSharer();
+      await pumpHome(tester, sharer);
+
+      await tester.tap(find.byTooltip('Share all'));
+      await pumpSheet(tester);
+      await tester.tap(find.text('As CSV file'));
+      await pumpSheet(tester);
+
+      final file = sharer.files.single;
+      expect(file.fileName, matches(RegExp(r'^neoruler_\d{8}_\d{4}\.csv$')));
+      expect(file.mimeType, 'text/csv');
+      expect(file.subject, startsWith('NeoRuler measurements – '));
+      final rows = utf8.decode(file.bytes.skip(3).toList()).split('\r\n');
+      expect(rows.take(3), [
+        'name,value,unit,scale,mm,date',
+        ',10.00,mm,1,10.00,2026-12-19 10:42:00',
+        ',11.00,mm,1,11.00,2026-12-19 10:42:00',
+      ]);
+      expect(sharer.shared, isEmpty);
     });
   });
 

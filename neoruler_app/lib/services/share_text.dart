@@ -1,4 +1,5 @@
 import 'measure_service.dart';
+import 'text_format.dart';
 
 /// Builds the plain text sent when measurements are shared (mail, chat, ...).
 ///
@@ -17,7 +18,7 @@ class ShareText {
   /// One measurement, e.g. `Wall A: 245.30 mm (scale 1:50) — 19/12/2026 10:42`.
   String line(Reading reading) {
     final name = reading.name.isEmpty ? '' : '${reading.name}: ';
-    final scale = reading.scale == 1 ? '' : ' (scale 1:${_number(reading.scale)})';
+    final scale = reading.scale == 1 ? '' : ' (scale 1:${plainNumber(reading.scale)})';
     return '$name${formatValue(reading)}$scale — ${_date(reading.time)} ${_time(reading.time)}';
   }
 
@@ -25,12 +26,7 @@ class ShareText {
   String list(List<Reading> readings, {required DateTime date}) =>
       [subject(date), '', ...readings.map(line)].join('\n');
 
-  static String _date(DateTime t) => '${_two(t.day)}/${_two(t.month)}/${t.year}';
+  static String _date(DateTime t) => '${twoDigits(t.day)}/${twoDigits(t.month)}/${t.year}';
 
-  static String _time(DateTime t) => '${_two(t.hour)}:${_two(t.minute)}';
-
-  static String _two(int n) => n.toString().padLeft(2, '0');
-
-  /// `50` rather than `50.0`; keeps real fractions such as `2.5`.
-  static String _number(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toString();
+  static String _time(DateTime t) => '${twoDigits(t.hour)}:${twoDigits(t.minute)}';
 }

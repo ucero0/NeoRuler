@@ -7,6 +7,7 @@ import 'package:window_manager/window_manager.dart';
 
 import '../services/measure_service.dart';
 import '../services/sharer.dart';
+import '../services/text_format.dart';
 import 'device_sheet.dart';
 import 'link_style.dart';
 import 'settings_sheet.dart';
@@ -255,7 +256,7 @@ class _ReadingView extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = svc.last;
     final s = svc.settings;
-    final scaleText = s.scale == 1 ? '' : '  ·  1:${_n(s.scale)}';
+    final scaleText = s.scale == 1 ? '' : '  ·  1:${plainNumber(s.scale)}';
     return Column(
       children: [
         AnimatedBuilder(
@@ -310,8 +311,6 @@ class _ReadingView extends StatelessWidget {
     );
   }
 }
-
-String _n(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toString();
 
 // ---------------------------------------------------------------- button
 
@@ -445,6 +444,19 @@ class _History extends StatelessWidget {
     }
   }
 
+  /// Asks text or CSV file (US-5), then shares the whole history.
+  Future<void> _shareAll(BuildContext iconContext) async {
+    final format = await _ShareFormatSheet.show(iconContext);
+    if (format == null || !iconContext.mounted) return;
+    await _share(
+      iconContext,
+      (origin) => switch (format) {
+        _ShareFormat.text => svc.shareHistory(origin: origin),
+        _ShareFormat.csv => svc.shareHistoryCsv(origin: origin),
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = svc.history;
@@ -501,7 +513,7 @@ class _History extends StatelessWidget {
                 builder: (iconContext) => _RowIcon(
                   Icons.ios_share_rounded,
                   'Share all',
-                  items.isEmpty ? null : () => _share(iconContext, (origin) => svc.shareHistory(origin: origin)),
+                  items.isEmpty ? null : () => _shareAll(iconContext),
                 ),
               ),
           ]),
@@ -511,6 +523,39 @@ class _History extends StatelessWidget {
       ],
     );
   }
+}
+
+enum _ShareFormat { text, csv }
+
+/// Bottom sheet: share the history as text or as a CSV file.
+class _ShareFormatSheet extends StatelessWidget {
+  const _ShareFormatSheet();
+
+  /// The picked format, or null when the sheet is dismissed.
+  static Future<_ShareFormat?> show(BuildContext context) => showModalBottomSheet<_ShareFormat>(
+        context: context,
+        backgroundColor: C.surface,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        builder: (_) => const _ShareFormatSheet(),
+      );
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            _option(context, Icons.notes_rounded, 'As text', 'For WhatsApp or the body of a mail', _ShareFormat.text),
+            _option(context, Icons.table_chart_outlined, 'As CSV file', 'Opens in Excel', _ShareFormat.csv),
+          ]),
+        ),
+      );
+
+  Widget _option(BuildContext context, IconData icon, String title, String hint, _ShareFormat format) => ListTile(
+        leading: Icon(icon, color: C.orange),
+        title: Text(title),
+        subtitle: Text(hint, style: const TextStyle(color: C.faint, fontSize: 12)),
+        onTap: () => Navigator.pop(context, format),
+      );
 }
 
 class _HistoryRow extends StatefulWidget {
@@ -609,7 +654,7 @@ class _HistoryRowState extends State<_HistoryRow> {
           SizedBox(
             width: 96,
             child: Tooltip(
-              message: r.scale != 1 ? '${r.mm.toStringAsFixed(2)} mm real · 1:${_n(r.scale)}' : '${r.mm.toStringAsFixed(2)} mm real',
+              message: r.scale != 1 ? '${r.mm.toStringAsFixed(2)} mm real · 1:${plainNumber(r.scale)}' : '${r.mm.toStringAsFixed(2)} mm real',
               child: Text(
                 widget.svc.format(r, withUnit: true),
                 textAlign: TextAlign.right,

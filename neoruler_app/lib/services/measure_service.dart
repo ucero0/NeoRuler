@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ble/neoruler_device.dart';
+import 'csv_export.dart';
 import 'share_text.dart';
 import 'sharer.dart';
 
@@ -343,6 +344,19 @@ class MeasureService extends ChangeNotifier {
     final now = DateTime.now();
     return sharer.share(
       text: _shareText.list(history, date: now),
+      subject: ShareText.subject(now),
+      origin: origin,
+    );
+  }
+
+  /// Opens the share sheet with the whole history as a CSV file (US-5).
+  Future<void> shareHistoryCsv({Rect? origin}) {
+    final now = DateTime.now();
+    final csv = CsvExport(decimals: settings.decimals, decimalComma: settings.decimalComma);
+    return sharer.shareFile(
+      bytes: CsvExport.encode(csv.build(history)),
+      fileName: CsvExport.fileName(now),
+      mimeType: CsvExport.mimeType,
       subject: ShareText.subject(now),
       origin: origin,
     );

@@ -70,16 +70,20 @@ knows what the message is.*
   a counter (`3 selected`).
 - Share sends only the selected rows. Leaving selection mode clears it.
 
-### US-5 Share as a CSV file ⏳
+### US-5 Share as a CSV file ✅
 
 *As a user who emails measurements, I want them as a CSV file, so the
 recipient can open them in Excel.*
 
-- Option: **Share as text** or **Share as CSV file**.
-- Columns: name, value, unit, scale, mm (raw reading), date/time.
-- Separator `;` when the decimal comma is on, `,` otherwise. Fields with
-  separators or quotes are quoted.
-- File name `neoruler_YYYYMMDD_HHMM.csv`; temporary files are cleaned up.
+- **Share all** asks **As text** or **As CSV file**. Sharing one row stays
+  text: a one-line spreadsheet helps no one.
+- Columns: name, value, unit, scale, mm (raw reading), date
+  (`2026-12-19 10:42:05`).
+- Separator `;` when the decimal comma is on, `,` otherwise. Cells with the
+  separator, quotes or line breaks are quoted (RFC 4180, CRLF line ends).
+- UTF-8 with a byte order mark, so Excel shows accented names.
+- File name `neoruler_YYYYMMDD_HHMM.csv`. share_plus writes it to the app's
+  cache folder, which the phone clears on its own.
 
 ## Release 3
 
