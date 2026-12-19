@@ -4,6 +4,7 @@ import '../ble/neoruler_device.dart';
 import '../models/link_state.dart';
 import '../services/measure_service.dart';
 import 'link_style.dart';
+import 'section_title.dart';
 import 'theme.dart';
 
 /// Device menu: current ruler + state, Connect / Retry / Disconnect, and a
@@ -78,7 +79,7 @@ class _DeviceSheetState extends State<_DeviceSheet> {
                 ),
               ),
               const SizedBox(height: 16),
-              const _Title('Ruler'),
+              const SectionTitle('Ruler'),
               const SizedBox(height: 8),
               // Current ruler + state
               Container(
@@ -113,7 +114,7 @@ class _DeviceSheetState extends State<_DeviceSheet> {
               Text(state.hint, style: const TextStyle(color: C.faint, fontSize: 12)),
               const SizedBox(height: 18),
               Row(children: [
-                const Expanded(child: _Title('Nearby rulers')),
+                const Expanded(child: SectionTitle('Nearby rulers')),
                 TextButton.icon(
                   onPressed: _searching ? null : _search,
                   icon: _searching
@@ -235,12 +236,4 @@ class _RulerTile extends StatelessWidget {
           ]),
         ),
       );
-}
-
-class _Title extends StatelessWidget {
-  final String text;
-  const _Title(this.text);
-  @override
-  Widget build(BuildContext context) => Text(text.toUpperCase(),
-      style: const TextStyle(color: C.orange, fontSize: 11, letterSpacing: 1.4, fontWeight: FontWeight.w600));
 }

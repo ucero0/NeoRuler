@@ -1,10 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../models/reading_selection.dart';
 import '../../services/measure_service.dart';
 import '../app_window.dart';
 import '../link_style.dart';
-import '../reading_selection.dart';
 import '../theme.dart';
 import '../updates.dart';
 import 'history.dart';

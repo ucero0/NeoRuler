@@ -6,11 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import 'platforms/android/sharer.dart';
 import 'platforms/windows/app_window.dart';
 import 'platforms/windows/update_service.dart';
+import 'shared/platform.dart';
 import 'shared/services/measure_service.dart';
 import 'shared/services/sharer.dart';
 import 'shared/ui/app_window.dart';
 import 'shared/ui/home/home_page.dart';
-import 'shared/ui/platform.dart';
 import 'shared/ui/theme.dart';
 import 'shared/ui/updates.dart';
 

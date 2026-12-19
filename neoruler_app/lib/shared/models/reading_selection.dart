@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import '../models/reading.dart';
+import 'reading.dart';
 
 /// Which readings the user picked to share (US-3).
 ///

@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/reading.dart';
+import '../../models/reading_selection.dart';
+import '../../platform.dart';
 import '../../services/measure_service.dart';
 import '../../services/sharer.dart';
 import '../../services/text_format.dart';
-import '../platform.dart';
-import '../reading_selection.dart';
 import '../theme.dart';
 import 'share_sheet.dart';
 

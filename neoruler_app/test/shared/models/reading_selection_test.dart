@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neoruler_app/shared/models/length_unit.dart';
 import 'package:neoruler_app/shared/models/reading.dart';
-import 'package:neoruler_app/shared/ui/reading_selection.dart';
+import 'package:neoruler_app/shared/models/reading_selection.dart';
 
 Reading reading(double mm) => Reading(mm, mm, LengthUnit.mm, 1, DateTime(2026));
 

@@ -3,8 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../models/length_unit.dart';
 import '../models/reading.dart';
 import '../models/settings.dart';
+import '../platform.dart';
 import '../services/measure_service.dart';
-import 'platform.dart';
+import 'section_title.dart';
 import 'theme.dart';
 import 'updates.dart';
 
@@ -72,7 +73,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
               ),
             ),
             const SizedBox(height: 16),
-            const _Title('Reading'),
+            const SectionTitle('Reading', gapBelow: 4),
             const _Label('Unit'),
             SegmentedButton<LengthUnit>(
               showSelectedIcon: false,
@@ -115,7 +116,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
             _Switch('Decimal comma (2,00)', s.decimalComma, (v) => _set((s) => s.decimalComma = v)),
             if (canShare) ...[
               const SizedBox(height: 16),
-              const _Title('Sharing'),
+              const SectionTitle('Sharing', gapBelow: 4),
               _Switch('Include name', s.share.includeName,
                   (v) => _set((s) => s.share = s.share.copyWith(includeName: v))),
               _Switch('Include scale', s.share.includeScale,
@@ -139,17 +140,6 @@ class _SettingsSheetState extends State<_SettingsSheet> {
   }
 }
 
-class _Title extends StatelessWidget {
-  final String text;
-  const _Title(this.text);
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 4),
-        child: Text(text.toUpperCase(),
-            style: const TextStyle(
-                color: C.orange, fontSize: 11, letterSpacing: 1.4, fontWeight: FontWeight.w600)),
-      );
-}
 
 class _Label extends StatelessWidget {
   final String text;
