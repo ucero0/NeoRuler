@@ -2,8 +2,8 @@ name: Release
 
 # Push a version tag to publish a release:
 #   git tag v1.2.0 && git push origin v1.2.0
-# Builds the Windows app, the installer and a portable ZIP, and attaches them
-# to a GitHub release named after the tag.
+# Builds the Windows app (installer + portable ZIP) and the signed Android APK
+# in parallel, then publishes them as a GitHub release named after the tag.
 on:
   push:
     tags: ['v*']
@@ -21,11 +21,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # No `cache: true` here: a tag run can only reuse caches saved on main,
+      # and CI never builds on Windows, so it always missed and then spent
+      # ~4.5 minutes saving a cache no later run could use.
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: 3.50.1
-          cache: true
 
       - name: Version from tag
         run: |
@@ -61,30 +63,15 @@ jobs:
           Compress-Archive -Path build\windows\x64\runner\Release\* `
             -DestinationPath "build\installer\NeoRuler-$env:VERSION-windows-x64-portable.zip"
 
-      - name: Create GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $notes = @"
-          ## Download
-          - **NeoRuler-Setup-$env:VERSION.exe**: installer (Start menu shortcut, uninstaller). Recommended.
-          - **NeoRuler-$env:VERSION-windows-x64-portable.zip**: no install; unzip and run ``neoruler_app.exe``.
-
-          The app is not code-signed: on first launch Windows SmartScreen may show
-          "Windows protected your PC". Click **More info → Run anyway**.
-
-          Close the Meazor app on your phone first: the ruler accepts one connection at a time.
-          "@
-          gh release create "${{ github.ref_name }}" `
-            "build\installer\NeoRuler-Setup-$env:VERSION.exe" `
-            "build\installer\NeoRuler-$env:VERSION-windows-x64-portable.zip" `
-            --title "NeoRuler ${{ github.ref_name }}" `
-            --notes $notes `
-            --generate-notes
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            neoruler_app/build/installer/NeoRuler-Setup-*.exe
+            neoruler_app/build/installer/NeoRuler-*-portable.zip
+          if-no-files-found: error
 
   android:
-    # Waits for the Windows job so the release already exists; then adds the APK.
-    needs: windows
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -96,6 +83,15 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+
+      # Reuse the Gradle, NDK and CMake caches that CI saves on main.
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/android/sdk/ndk/28.2.*
+            /usr/local/lib/android/sdk/cmake/3.22.1
+          key: android-ndk-cmake-flutter-3.50.1
 
       - uses: subosito/flutter-action@v2
         with:
@@ -131,11 +127,45 @@ jobs:
       # Tests already ran in CI and in the Windows job; skipping them here avoids
       # needing the Linux GTK/X11 headers just to run them again.
       - name: Build signed APK
-        run: flutter build apk --release --build-name "$VERSION" --build-number "${{ github.run_number }}"
+        run: |
+          flutter build apk --release --build-name "$VERSION" --build-number "${{ github.run_number }}"
+          cp build/app/outputs/flutter-apk/app-release.apk "NeoRuler-$VERSION-android.apk"
 
-      - name: Attach APK to the release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: neoruler_app/NeoRuler-*-android.apk
+          if-no-files-found: error
+
+  # Publishes only once both builds succeeded, so a release never goes out half-built.
+  publish:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk "NeoRuler-$VERSION-android.apk"
-          gh release upload "${{ github.ref_name }}" "NeoRuler-$VERSION-android.apk" --clobber
+          VERSION="${TAG#v}"
+          cat > notes.md <<EOF
+          ## Download
+          - **NeoRuler-Setup-$VERSION.exe**: installer (Start menu shortcut, uninstaller). Recommended.
+          - **NeoRuler-$VERSION-windows-x64-portable.zip**: no install; unzip and run \`neoruler_app.exe\`.
+          - **NeoRuler-$VERSION-android.apk**: Android app.
+
+          The app is not code-signed: on first launch Windows SmartScreen may show
+          "Windows protected your PC". Click **More info → Run anyway**.
+
+          Close the Meazor app on your phone first: the ruler accepts one connection at a time.
+          EOF
+          gh release create "$TAG" dist/* \
+            --repo "${{ github.repository }}" \
+            --title "NeoRuler $TAG" \
+            --notes-file notes.md \
+            --generate-notes
