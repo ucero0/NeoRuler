@@ -5,7 +5,7 @@ import 'package:neoruler_app/shared/ui/home/home_page.dart';
 import 'package:neoruler_app/shared/ui/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'fake_app_window.dart';
+import '../fake_app_window.dart';
 
 Future<void> pumpHome(WidgetTester tester, {FakeAppWindow? window, MeasureService? svc}) async {
   await tester.pumpWidget(

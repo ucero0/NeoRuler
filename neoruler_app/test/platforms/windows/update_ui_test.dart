@@ -5,7 +5,7 @@ import 'package:neoruler_app/shared/services/measure_service.dart';
 import 'package:neoruler_app/shared/ui/home/home_page.dart';
 import 'package:neoruler_app/shared/ui/theme.dart';
 
-import '../../shared/fake_app_window.dart';
+import '../../shared/ui/fake_app_window.dart';
 import 'package:neoruler_app/shared/models/link_state.dart';
 
 const tip = 'NeoRuler 1.3.0 is available — click to update';

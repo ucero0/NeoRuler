@@ -22,7 +22,7 @@ Code every platform can use lives in `lib/shared/`. `lib/platforms/android/` and
 | `lib/shared/services/` | Also: share text, CSV export, the `Sharer` interface |
 | `lib/platforms/android/` | The real share sheet (share_plus) |
 | `lib/platforms/windows/` | The app window (no title bar, pin, minimize, close) and the in-app update from GitHub releases |
-| `test/shared/neoruler_protocol_test.dart` | Protocol tests using frames captured from the real ruler |
+| `test/shared/ble/neoruler_protocol_test.dart` | Protocol tests using frames captured from the real ruler |
 
 ## Run / build
 ```
