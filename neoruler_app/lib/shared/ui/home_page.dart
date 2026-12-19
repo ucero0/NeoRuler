@@ -1,10 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:window_manager/window_manager.dart';
 
 import '../services/measure_service.dart';
 import '../services/sharer.dart';
 import '../services/text_format.dart';
+import 'app_window.dart';
 import 'device_sheet.dart';
 import 'link_style.dart';
 import 'platform.dart';
@@ -20,12 +20,11 @@ const double _minFixedHeight = 520;
 /// keeps some room next to the 48 dp touch targets of phones.
 const double _minTimeColumnWidth = 420;
 
-Window? get _window => isDesktop ? WindowManager.instance.getCurrent() : null;
-
 class HomePage extends StatefulWidget {
   final MeasureService svc;
+  final AppWindow? window; // null: no window controls (phones)
   final Updates? updates;
-  const HomePage({super.key, required this.svc, this.updates});
+  const HomePage({super.key, required this.svc, this.window, this.updates});
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -90,7 +89,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
               listenable: Listenable.merge([svc, _selection, widget.updates]),
               builder: (context, _) => Column(
                 children: [
-                  _TopBar(svc: svc, updates: widget.updates, pulse: _pulse),
+                  _TopBar(svc: svc, window: widget.window, updates: widget.updates, pulse: _pulse),
                   Expanded(
                     // Short screens (Z Flip cover screen, landscape): the whole
                     // page scrolls. Taller ones: only the history scrolls.
@@ -167,9 +166,10 @@ class _BackLeavesSelection extends StatelessWidget {
 
 class _TopBar extends StatelessWidget {
   final MeasureService svc;
+  final AppWindow? window;
   final Updates? updates;
   final Animation<double> pulse;
-  const _TopBar({required this.svc, this.updates, required this.pulse});
+  const _TopBar({required this.svc, this.window, this.updates, required this.pulse});
 
   @override
   Widget build(BuildContext context) {
@@ -217,27 +217,26 @@ class _TopBar extends StatelessWidget {
             )
           else
             const Spacer(),
-          if (isDesktop)
+          if (window case final window?)
             _IconBtn(
               svc.settings.alwaysOnTop ? Icons.push_pin_rounded : Icons.push_pin_outlined,
               'Always on top',
               () async {
                 await svc.updateSettings((s) => s.alwaysOnTop = !s.alwaysOnTop);
-                _window?.isAlwaysOnTop = svc.settings.alwaysOnTop;
+                window.alwaysOnTop = svc.settings.alwaysOnTop;
               },
               active: svc.settings.alwaysOnTop,
             ),
           _IconBtn(Icons.tune_rounded, 'Settings', () => showSettings(context, svc, updates: updates)),
-          if (isDesktop) ...[
-            _IconBtn(Icons.remove_rounded, 'Minimize', () => _window?.minimize()),
-            _IconBtn(Icons.close_rounded, 'Close', () => _window?.close()), // session ended in main.dart
+          if (window case final window?) ...[
+            _IconBtn(Icons.remove_rounded, 'Minimize', window.minimize),
+            _IconBtn(Icons.close_rounded, 'Close', window.close), // the window ends the session first
           ],
           const SizedBox(width: 8),
         ],
       ),
     );
-    if (!isDesktop) return SafeArea(bottom: false, child: bar);
-    return DragToMoveArea(child: bar);
+    return window?.dragArea(bar) ?? SafeArea(bottom: false, child: bar);
   }
 }
 

@@ -5,6 +5,8 @@ import 'package:neoruler_app/shared/services/measure_service.dart';
 import 'package:neoruler_app/shared/ui/home_page.dart';
 import 'package:neoruler_app/shared/ui/theme.dart';
 
+import '../../shared/fake_app_window.dart';
+
 const tip = 'NeoRuler 1.3.0 is available — click to update';
 
 UpdateService updates({bool withUpdate = true}) {
@@ -27,7 +29,7 @@ Future<void> pumpHome(WidgetTester tester, UpdateService u,
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(MaterialApp(
-      theme: buildTheme(), home: HomePage(svc: svc ?? MeasureService(), updates: u)));
+      theme: buildTheme(), home: HomePage(svc: svc ?? MeasureService(), window: FakeAppWindow(), updates: u)));
   await tester.pump(const Duration(milliseconds: 500));
 }
 
