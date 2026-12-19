@@ -38,6 +38,7 @@ dependencies:
   universal_ble: ^3.4.2
   window_manager: ^0.7.2
   shared_preferences: ^2.5.6
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:

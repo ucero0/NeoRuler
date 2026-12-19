@@ -1,10 +1,12 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../services/measure_service.dart';
+import '../services/sharer.dart';
 import 'device_sheet.dart';
 import 'link_style.dart';
 import 'settings_sheet.dart';
@@ -12,8 +14,17 @@ import 'theme.dart';
 
 final bool isDesktop = Platform.isWindows || Platform.isLinux || Platform.isMacOS;
 
+/// Only phones have a share sheet (mail, WhatsApp, ...). Read on each build,
+/// so tests can override the platform.
+bool get _canShare =>
+    defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
+
 /// Below this body height the fixed layout would be cut off.
 const double _minFixedHeight = 520;
+
+/// Below this body width the history hides its TIME column, so the name
+/// keeps some room next to the 48 dp touch targets of phones.
+const double _minTimeColumnWidth = 420;
 
 Window? get _window => isDesktop ? WindowManager.instance.getCurrent() : null;
 
@@ -88,7 +99,12 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                     top: false,
                     child: LayoutBuilder(builder: (context, box) {
                       final short = box.maxHeight < _minFixedHeight;
-                      final history = _History(svc: svc, onCopied: _flashCopied, inPage: short);
+                      final history = _History(
+                        svc: svc,
+                        onCopied: _flashCopied,
+                        inPage: short,
+                        showTime: box.maxWidth >= _minTimeColumnWidth,
+                      );
                       final content = Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 24),
                         child: Column(
@@ -380,6 +396,7 @@ class _MeasureButtonState extends State<_MeasureButton> {
 // ---------------------------------------------------------------- history
 
 const _headStyle = TextStyle(color: C.faint, fontSize: 10, letterSpacing: 1.4);
+const double _timeWidth = 64;
 
 /// History table: optional name, value, time, copy, delete. Scrolls, unless
 /// [inPage], where it grows to its full height inside the scrolling page.
@@ -387,7 +404,13 @@ class _History extends StatelessWidget {
   final MeasureService svc;
   final VoidCallback onCopied;
   final bool inPage;
-  const _History({required this.svc, required this.onCopied, this.inPage = false});
+  final bool showTime;
+  const _History({
+    required this.svc,
+    required this.onCopied,
+    this.inPage = false,
+    this.showTime = true,
+  });
 
   Future<void> _delete(BuildContext context, Reading r) async {
     final index = svc.history.indexOf(r);
@@ -407,9 +430,25 @@ class _History extends StatelessWidget {
       ));
   }
 
+  /// Runs [share] anchored on the tapped control; explains when the phone
+  /// has no share sheet. Cancelling the sheet is silent.
+  static Future<void> _share(BuildContext context, Future<void> Function(Rect? origin) share) async {
+    final box = context.findRenderObject() as RenderBox?;
+    final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+    try {
+      await share(origin);
+    } on ShareUnavailableException catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = svc.history;
+    final canShare = _canShare;
     final list = items.isEmpty
         ? const Padding(
             padding: EdgeInsets.symmetric(vertical: 16),
@@ -429,11 +468,15 @@ class _History extends StatelessWidget {
                 svc: svc,
                 reading: r,
                 latest: i == 0,
+                showTime: showTime,
                 onCopy: () async {
                   await svc.copyReading(r);
                   onCopied();
                 },
                 onDelete: () => _delete(context, r),
+                onShare: canShare
+                    ? (iconContext) => _share(iconContext, (origin) => svc.shareReading(r, origin: origin))
+                    : null,
               );
             },
           );
@@ -445,12 +488,22 @@ class _History extends StatelessWidget {
           child: Row(children: [
             const Expanded(child: Text('NAME', style: _headStyle)),
             const SizedBox(width: 96, child: Text('VALUE', style: _headStyle, textAlign: TextAlign.right)),
-            const SizedBox(width: 64, child: Text('TIME', style: _headStyle, textAlign: TextAlign.right)),
+            if (showTime)
+              const SizedBox(width: _timeWidth, child: Text('TIME', style: _headStyle, textAlign: TextAlign.right)),
             SizedBox(
-              width: 60,
+              width: _RowIcon.size * 2 + 4,
               child: Text(items.isEmpty ? '' : '${items.length}',
                   style: _headStyle, textAlign: TextAlign.right),
             ),
+            // As wide as the rows' share icon, so the columns stay aligned.
+            if (canShare)
+              Builder(
+                builder: (iconContext) => _RowIcon(
+                  Icons.ios_share_rounded,
+                  'Share all',
+                  items.isEmpty ? null : () => _share(iconContext, (origin) => svc.shareHistory(origin: origin)),
+                ),
+              ),
           ]),
         ),
         const Divider(height: 1, color: C.line),
@@ -464,15 +517,23 @@ class _HistoryRow extends StatefulWidget {
   final MeasureService svc;
   final Reading reading;
   final bool latest;
+  final bool showTime;
   final VoidCallback onCopy;
   final VoidCallback onDelete;
+
+  /// Null hides the share icon (no share sheet on this platform).
+  /// Gets the icon's context, to anchor the share sheet on it.
+  final void Function(BuildContext iconContext)? onShare;
+
   const _HistoryRow({
     super.key,
     required this.svc,
     required this.reading,
     required this.latest,
+    required this.showTime,
     required this.onCopy,
     required this.onDelete,
+    this.onShare,
   });
 
   @override
@@ -560,13 +621,19 @@ class _HistoryRowState extends State<_HistoryRow> {
               ),
             ),
           ),
-          SizedBox(
-            width: 64,
-            child: Text(time,
-                textAlign: TextAlign.right,
-                style: const TextStyle(color: C.faint, fontSize: 12, fontFeatures: [FontFeature.tabularFigures()])),
-          ),
+          if (widget.showTime)
+            SizedBox(
+              width: _timeWidth,
+              child: Text(time,
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(color: C.faint, fontSize: 12, fontFeatures: [FontFeature.tabularFigures()])),
+            ),
           const SizedBox(width: 4),
+          if (widget.onShare case final onShare?)
+            Builder(
+              builder: (iconContext) =>
+                  _RowIcon(Icons.ios_share_rounded, 'Share', () => onShare(iconContext)),
+            ),
           _RowIcon(Icons.copy_rounded, 'Copy value', widget.onCopy),
           _RowIcon(Icons.close_rounded, 'Delete', widget.onDelete, danger: true),
         ]),
@@ -576,9 +643,12 @@ class _HistoryRowState extends State<_HistoryRow> {
 }
 
 class _RowIcon extends StatelessWidget {
+  /// Width and height of the tap target (phones enlarge it to 48 dp).
+  static const double size = 28;
+
   final IconData icon;
   final String tip;
-  final VoidCallback onTap;
+  final VoidCallback? onTap; // null: disabled
   final bool danger;
   const _RowIcon(this.icon, this.tip, this.onTap, {this.danger = false});
 
@@ -590,7 +660,7 @@ class _RowIcon extends StatelessWidget {
         color: C.faint,
         hoverColor: (danger ? C.danger : C.orange).withValues(alpha: 0.12),
         highlightColor: (danger ? C.danger : C.orange).withValues(alpha: 0.2),
-        constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+        constraints: const BoxConstraints.tightFor(width: size, height: size),
         padding: EdgeInsets.zero,
         splashRadius: 14,
       );

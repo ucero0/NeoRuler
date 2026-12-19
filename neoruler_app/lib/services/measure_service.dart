@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ble/neoruler_device.dart';
+import 'share_text.dart';
+import 'sharer.dart';
 
 /// connected   - green: session active, ready to measure
 /// connecting  - blue, blinking: quick attempts (up to [MeasureService.quickAttempts])
@@ -96,6 +98,9 @@ class Settings {
 class MeasureService extends ChangeNotifier {
   final device = NeoRulerDevice();
   final settings = Settings();
+  final Sharer sharer;
+
+  MeasureService({this.sharer = const SystemSharer()});
 
   LinkState link = LinkState.connecting;
   int? battery; // 0..4
@@ -320,6 +325,28 @@ class MeasureService extends ChangeNotifier {
 
   Future<void> copyReading(Reading r) =>
       Clipboard.setData(ClipboardData(text: clipboardText(r)));
+
+  // ---- Sharing (mobile) -------------------------------------------------------
+
+  /// Shared text always carries the unit: a bare number is ambiguous.
+  ShareText get _shareText => ShareText((r) => format(r, withUnit: true));
+
+  /// Opens the share sheet with one measurement. See [Sharer.share].
+  Future<void> shareReading(Reading r, {Rect? origin}) => sharer.share(
+        text: _shareText.line(r),
+        subject: ShareText.subject(DateTime.now()),
+        origin: origin,
+      );
+
+  /// Opens the share sheet with the whole history, newest first.
+  Future<void> shareHistory({Rect? origin}) {
+    final now = DateTime.now();
+    return sharer.share(
+      text: _shareText.list(history, date: now),
+      subject: ShareText.subject(now),
+      origin: origin,
+    );
+  }
 
   Future<void> updateSettings(void Function(Settings s) change) async {
     change(settings);
