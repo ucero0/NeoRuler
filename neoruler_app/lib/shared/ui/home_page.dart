@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../models/link_state.dart';
+import '../models/reading.dart';
 import '../services/measure_service.dart';
 import '../services/sharer.dart';
 import '../services/text_format.dart';

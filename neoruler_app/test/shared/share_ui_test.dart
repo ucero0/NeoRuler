@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:neoruler_app/shared/models/length_unit.dart';
+import 'package:neoruler_app/shared/models/reading.dart';
 import 'package:neoruler_app/shared/services/measure_service.dart';
 import 'package:neoruler_app/shared/services/sharer.dart';
 import 'package:neoruler_app/shared/ui/home_page.dart';

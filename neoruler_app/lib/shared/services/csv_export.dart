@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'measure_service.dart';
+import '../models/reading.dart';
 import 'text_format.dart';
 
 /// Builds a CSV file of readings that Excel and other spreadsheets open.

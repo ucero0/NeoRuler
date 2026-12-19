@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../shared/models/link_state.dart';
 import '../../shared/services/measure_service.dart';
 import '../../shared/ui/theme.dart';
 import 'update_service.dart';

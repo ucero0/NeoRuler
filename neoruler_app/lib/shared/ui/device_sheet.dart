@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../ble/neoruler_device.dart';
+import '../models/link_state.dart';
 import '../services/measure_service.dart';
 import 'link_style.dart';
 import 'theme.dart';

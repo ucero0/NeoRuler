@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../services/measure_service.dart';
+import '../models/link_state.dart';
 import 'theme.dart';
 
 /// Colour, label and help text for each connection state, used by the dot,

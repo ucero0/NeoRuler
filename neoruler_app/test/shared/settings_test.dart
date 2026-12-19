@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:neoruler_app/shared/services/measure_service.dart';
+import 'package:neoruler_app/shared/models/settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

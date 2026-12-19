@@ -1,8 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neoruler_app/shared/models/length_unit.dart';
+import 'package:neoruler_app/shared/models/reading.dart';
 import 'package:neoruler_app/shared/services/csv_export.dart';
-import 'package:neoruler_app/shared/services/measure_service.dart';
 
 Reading reading(double mm, {double scale = 1, String name = '', LengthUnit unit = LengthUnit.mm}) =>
     Reading(mm, mm / unit.mmPerUnit * scale, unit, scale, DateTime(2026, 12, 19, 10, 42, 5), name: name);
