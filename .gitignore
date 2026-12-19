@@ -11,11 +11,6 @@ captures/att_dump.txt
 tools/jadx/
 tools/jadx.zip
 
-# Python
-__pycache__/
-*.pyc
-.venv/
-
 # Editors / OS
 .vscode/
 .idea/

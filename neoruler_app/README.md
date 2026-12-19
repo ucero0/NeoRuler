@@ -31,9 +31,3 @@ flutter build windows      # -> build\windows\x64\runner\Release\
 flutter test
 ```
 Windows needs Developer Mode on (Settings → System → For developers) to build plugins.
-
-## Icons
-After changing the logo, regenerate `assets/logo.png`, the Windows `.ico` and the Android launcher icons (needs Python with Pillow):
-```
-python tool/make_icons.py <logo image> .
-```
