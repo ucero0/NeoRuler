@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neoruler_app/shared/models/length_unit.dart';
 import 'package:neoruler_app/shared/models/reading.dart';
 import 'package:neoruler_app/shared/services/measure_service.dart';
-import 'package:neoruler_app/shared/ui/home_page.dart';
+import 'package:neoruler_app/shared/ui/home/home_page.dart';
 import 'package:neoruler_app/shared/ui/theme.dart';
 
 void main() {

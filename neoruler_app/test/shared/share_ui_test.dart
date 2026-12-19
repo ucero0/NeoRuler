@@ -7,7 +7,7 @@ import 'package:neoruler_app/shared/models/length_unit.dart';
 import 'package:neoruler_app/shared/models/reading.dart';
 import 'package:neoruler_app/shared/services/measure_service.dart';
 import 'package:neoruler_app/shared/services/sharer.dart';
-import 'package:neoruler_app/shared/ui/home_page.dart';
+import 'package:neoruler_app/shared/ui/home/home_page.dart';
 import 'package:neoruler_app/shared/ui/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
