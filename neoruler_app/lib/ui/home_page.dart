@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
@@ -10,16 +9,12 @@ import '../services/sharer.dart';
 import '../services/text_format.dart';
 import 'device_sheet.dart';
 import 'link_style.dart';
+import 'platform.dart';
 import 'reading_selection.dart';
 import 'settings_sheet.dart';
 import 'theme.dart';
 
 final bool isDesktop = Platform.isWindows || Platform.isLinux || Platform.isMacOS;
-
-/// Only phones have a share sheet (mail, WhatsApp, ...). Read on each build,
-/// so tests can override the platform.
-bool get _canShare =>
-    defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
 
 /// Below this body height the fixed layout would be cut off.
 const double _minFixedHeight = 520;
@@ -504,7 +499,6 @@ class _History extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = svc.history;
-    final canShare = _canShare;
     final selecting = selection.isActive;
     final list = items.isEmpty
         ? const Padding(
@@ -770,7 +764,7 @@ class _HistoryRowState extends State<_HistoryRow> {
                 width: 96,
                 child: Tooltip(
                   // On phones a long press selects the row, so a tap shows this.
-                  triggerMode: _canShare ? TooltipTriggerMode.tap : null,
+                  triggerMode: canShare ? TooltipTriggerMode.tap : null,
                   message: r.scale != 1 ? '${r.mm.toStringAsFixed(2)} mm real · 1:${plainNumber(r.scale)}' : '${r.mm.toStringAsFixed(2)} mm real',
                   child: Text(
                     widget.svc.format(r, withUnit: true),

@@ -56,4 +56,44 @@ void main() {
       expect(ShareText.subject(DateTime(2026, 12, 19, 23, 59)), 'NeoRuler measurements – 19/12/2026');
     });
   });
+
+  group('US-6 choose what the message contains', () {
+    final full = reading(245.3, scale: 50, name: 'Wall A');
+    ShareText withOptions(ShareOptions options) => ShareText(twoDecimals, options: options);
+
+    test('everything is included by default', () {
+      expect(text.line(full), 'Wall A: 245.30 mm (scale 1:50) — 19/12/2026 10:42');
+    });
+
+    test('without the name', () {
+      expect(withOptions(const ShareOptions(includeName: false)).line(full),
+          '245.30 mm (scale 1:50) — 19/12/2026 10:42');
+    });
+
+    test('without the scale', () {
+      expect(withOptions(const ShareOptions(includeScale: false)).line(full), 'Wall A: 245.30 mm — 19/12/2026 10:42');
+    });
+
+    test('without date and time', () {
+      expect(withOptions(const ShareOptions(includeDateTime: false)).line(full), 'Wall A: 245.30 mm (scale 1:50)');
+    });
+
+    test('value and unit only', () {
+      const none = ShareOptions(includeName: false, includeScale: false, includeDateTime: false);
+      expect(withOptions(none).line(full), '245.30 mm');
+    });
+
+    test('the list uses the same options for every line', () {
+      final message = withOptions(const ShareOptions(includeDateTime: false))
+          .list([full, reading(1)], date: DateTime(2026, 12, 19));
+      expect(message.split('\n').skip(2), ['Wall A: 245.30 mm (scale 1:50)', '1.00 mm']);
+    });
+
+    test('copyWith changes only the given option', () {
+      const options = ShareOptions(includeScale: false);
+      final changed = options.copyWith(includeName: false);
+      expect([changed.includeName, changed.includeScale, changed.includeDateTime], [false, false, true]);
+    });
+  });
 }
+

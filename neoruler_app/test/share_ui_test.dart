@@ -7,6 +7,7 @@ import 'package:neoruler_app/services/measure_service.dart';
 import 'package:neoruler_app/services/sharer.dart';
 import 'package:neoruler_app/ui/home_page.dart';
 import 'package:neoruler_app/ui/theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Records what the app asked to share instead of opening a share sheet.
 class FakeSharer implements Sharer {
@@ -46,12 +47,13 @@ Future<MeasureService> pumpHome(WidgetTester tester, FakeSharer sharer, {int rea
   return svc;
 }
 
-/// Lets a bottom sheet open or close: one frame starts the animation, the
-/// next ends it. The home page pulses forever, so `pumpAndSettle` would
-/// never return.
+/// Lets a bottom sheet open or close: a second of 100 ms frames, so the
+/// route push and its animation both get frames. The home page pulses
+/// forever, so `pumpAndSettle` would never return.
 Future<void> pumpSheet(WidgetTester tester) async {
-  await tester.pump();
-  await tester.pump(const Duration(seconds: 1));
+  for (var i = 0; i < 10; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
 }
 
 /// Runs [body] as if the app were on [platform], restoring it afterwards.
@@ -175,6 +177,10 @@ void main() {
       return sharer;
     }
 
+    /// While selecting, a row's contents ignore taps so the row itself gets
+    /// them; tapping its text is right even though the text is not hit.
+    Future<void> tapRow(WidgetTester tester, String value) => tester.tap(find.text(value), warnIfMissed: false);
+
     List<bool?> checkboxes(WidgetTester tester) =>
         tester.widgetList<Checkbox>(find.byType(Checkbox)).map((c) => c.value).toList();
 
@@ -193,11 +199,11 @@ void main() {
       await onPlatform(TargetPlatform.android, () async {
         await startSelecting(tester, '11.00 mm');
 
-        await tester.tap(find.text('10.00 mm'));
+        await tapRow(tester, '10.00 mm');
         await tester.pump();
         expect(find.text('2 selected'), findsOneWidget);
 
-        await tester.tap(find.text('11.00 mm'));
+        await tapRow(tester, '11.00 mm');
         await tester.pump();
         expect(find.text('1 selected'), findsOneWidget);
         expect(checkboxes(tester), [true, false, false]);
@@ -207,7 +213,7 @@ void main() {
     testWidgets('shares only the selected rows, in history order, then leaves', (tester) async {
       await onPlatform(TargetPlatform.android, () async {
         final sharer = await startSelecting(tester, '12.00 mm');
-        await tester.tap(find.text('10.00 mm'));
+        await tapRow(tester, '10.00 mm');
         await tester.pump();
 
         await tester.tap(find.byTooltip('Share selected'));
@@ -310,4 +316,64 @@ void main() {
       });
     });
   });
+
+  group('US-6 choose what the message contains', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    Future<void> openSettings(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Settings'));
+      await pumpSheet(tester);
+    }
+
+    Future<void> flip(WidgetTester tester, String label) async {
+      final row = find.ancestor(of: find.text(label), matching: find.byType(Row)).first;
+      final toggle = find.descendant(of: row, matching: find.byType(Switch));
+      await tester.ensureVisible(toggle);
+      await tester.pump(); // lay out the scrolled sheet before tapping
+      await tester.tap(toggle);
+      await tester.pump();
+    }
+
+    Future<void> closeSettings(WidgetTester tester) async {
+      Navigator.of(tester.element(find.text('SHARING'))).pop();
+      await pumpSheet(tester);
+    }
+
+    testWidgets('settings has a Sharing section with a preview', (tester) async {
+      await onPlatform(TargetPlatform.android, () async {
+        await pumpHome(tester, FakeSharer());
+        await openSettings(tester);
+
+        expect(find.text('SHARING'), findsOneWidget);
+        expect(find.textContaining('Wall A: '), findsOneWidget);
+
+        await flip(tester, 'Include name');
+        expect(find.textContaining('Wall A: '), findsNothing);
+      });
+    });
+
+    testWidgets('a share follows the options', (tester) async {
+      await onPlatform(TargetPlatform.android, () async {
+        final sharer = FakeSharer();
+        await pumpHome(tester, sharer);
+        await openSettings(tester);
+        await flip(tester, 'Include date and time');
+        await closeSettings(tester);
+
+        await tester.tap(find.byTooltip('Share').first);
+        await tester.pump();
+
+        expect(sharer.shared.single.text, '10.00 mm');
+      });
+    });
+
+    testWidgets('no Sharing section on desktop', (tester) async {
+      await onPlatform(TargetPlatform.windows, () async {
+        await pumpHome(tester, FakeSharer());
+        await openSettings(tester);
+        expect(find.text('SHARING'), findsNothing);
+      });
+    });
+  });
 }
+

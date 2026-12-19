@@ -94,9 +94,15 @@ recipient can open them in Excel.*
 
 ## Release 3
 
-### US-6 Choose the share format ⏳
+### US-6 Choose the share format ✅
 
 *As a user, I want to choose what the message contains (date, scale,
 name).*
 
-- A **Sharing** section in Settings, saved like the other settings.
+- A **Sharing** section in Settings (phones only) with three switches:
+  **Include name**, **Include scale**, **Include date and time**. All on by
+  default; saved like the other settings.
+- The value and its unit are always included.
+- An **Example** line under the switches shows the result as they change.
+- The options apply to shared text (one row, all, or a selection). The CSV
+  file keeps every column: a spreadsheet is better with all the data.

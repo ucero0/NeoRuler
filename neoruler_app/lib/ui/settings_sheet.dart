@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/measure_service.dart';
+import 'platform.dart';
 import 'theme.dart';
 
 Future<void> showSettings(BuildContext context, MeasureService svc) {
@@ -38,6 +39,10 @@ class _SettingsSheetState extends State<_SettingsSheet> {
     _scale.dispose();
     super.dispose();
   }
+
+  /// A made-up reading with a name and a scale, so the sharing preview
+  /// shows every part that can be turned off.
+  Reading get _example => Reading(4.906, 245.3, widget.svc.settings.unit, 50, DateTime.now(), name: 'Wall A');
 
   Future<void> _set(void Function(Settings s) f) async {
     await widget.svc.updateSettings(f);
@@ -103,6 +108,18 @@ class _SettingsSheetState extends State<_SettingsSheet> {
             _Switch('Copy with unit (e.g. "2.00 cm")', s.includeUnit,
                 (v) => _set((s) => s.includeUnit = v)),
             _Switch('Decimal comma (2,00)', s.decimalComma, (v) => _set((s) => s.decimalComma = v)),
+            if (canShare) ...[
+              const SizedBox(height: 16),
+              const _Title('Sharing'),
+              _Switch('Include name', s.share.includeName,
+                  (v) => _set((s) => s.share = s.share.copyWith(includeName: v))),
+              _Switch('Include scale', s.share.includeScale,
+                  (v) => _set((s) => s.share = s.share.copyWith(includeScale: v))),
+              _Switch('Include date and time', s.share.includeDateTime,
+                  (v) => _set((s) => s.share = s.share.copyWith(includeDateTime: v))),
+              const _Label('Example'),
+              Text(widget.svc.shareText.line(_example), style: const TextStyle(color: C.faint, fontSize: 13)),
+            ],
           ],
         ),
       ),
