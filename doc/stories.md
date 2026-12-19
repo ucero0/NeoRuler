@@ -62,13 +62,20 @@ knows what the message is.*
 
 ## Release 2
 
-### US-3 Pick which measurements to share ⏳
+### US-3 Pick which measurements to share ✅
 
 *As a user, I want to choose which measurements go into the message.*
 
-- A long press on a row enters selection mode: checkboxes, **Select all**,
-  a counter (`3 selected`).
-- Share sends only the selected rows. Leaving selection mode clears it.
+- A long press on a row's value or time enters selection mode with that row
+  ticked. **Share all → Choose measurements…** enters it with nothing ticked.
+- While selecting, each row shows a checkbox and a tap anywhere on it
+  toggles it. The header shows **Cancel**, a counter (`3 selected`),
+  **Select all** and **Share selected** (disabled when nothing is ticked).
+- Share selected asks text or CSV file and sends only the ticked rows, in
+  history order, then leaves selection mode.
+- Cancel or the phone's back button leaves selection mode and clears it.
+- On phones the value's "mm real" tooltip opens with a tap, since a long
+  press now selects.
 
 ### US-5 Share as a CSV file ✅
 

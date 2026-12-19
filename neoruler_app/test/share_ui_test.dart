@@ -164,4 +164,150 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('US-3 pick which measurements to share', () {
+    // pumpHome lists 10.00 mm, 11.00 mm, 12.00 mm, in this (newest first) order.
+    Future<FakeSharer> startSelecting(WidgetTester tester, String value) async {
+      final sharer = FakeSharer();
+      await pumpHome(tester, sharer, readings: 3);
+      await tester.longPress(find.text(value));
+      await tester.pump();
+      return sharer;
+    }
+
+    List<bool?> checkboxes(WidgetTester tester) =>
+        tester.widgetList<Checkbox>(find.byType(Checkbox)).map((c) => c.value).toList();
+
+    testWidgets('a long press starts selection mode with that row selected', (tester) async {
+      await onPlatform(TargetPlatform.android, () async {
+        await startSelecting(tester, '11.00 mm');
+
+        expect(find.text('1 selected'), findsOneWidget);
+        expect(checkboxes(tester), [false, true, false]);
+        expect(find.byTooltip('Share all'), findsNothing);
+        expect(find.byTooltip('Share selected'), findsOneWidget);
+      });
+    });
+
+    testWidgets('tapping rows toggles them', (tester) async {
+      await onPlatform(TargetPlatform.android, () async {
+        await startSelecting(tester, '11.00 mm');
+
+        await tester.tap(find.text('10.00 mm'));
+        await tester.pump();
+        expect(find.text('2 selected'), findsOneWidget);
+
+        await tester.tap(find.text('11.00 mm'));
+        await tester.pump();
+        expect(find.text('1 selected'), findsOneWidget);
+        expect(checkboxes(tester), [true, false, false]);
+      });
+    });
+
+    testWidgets('shares only the selected rows, in history order, then leaves', (tester) async {
+      await onPlatform(TargetPlatform.android, () async {
+        final sharer = await startSelecting(tester, '12.00 mm');
+        await tester.tap(find.text('10.00 mm'));
+        await tester.pump();
+
+        await tester.tap(find.byTooltip('Share selected'));
+        await pumpSheet(tester);
+        await tester.tap(find.text('As text'));
+        await pumpSheet(tester);
+
+        expect(sharer.shared.single.text.split('\n').skip(2), [
+          '10.00 mm — 19/12/2026 10:42',
+          '12.00 mm — 19/12/2026 10:42',
+        ]);
+        expect(find.byTooltip('Share all'), findsOneWidget);
+        expect(find.byType(Checkbox), findsNothing);
+      });
+    });
+
+    testWidgets('shares only the selected rows as CSV', (tester) async {
+      await onPlatform(TargetPlatform.android, () async {
+        final sharer = await startSelecting(tester, '11.00 mm');
+
+        await tester.tap(find.byTooltip('Share selected'));
+        await pumpSheet(tester);
+        await tester.tap(find.text('As CSV file'));
+        await pumpSheet(tester);
+
+        final rows = utf8.decode(sharer.files.single.bytes.skip(3).toList()).trim().split('\r\n');
+        expect(rows.skip(1), [',11.00,mm,1,11.00,2026-12-19 10:42:00']);
+      });
+    });
+
+    testWidgets('select all, then cancel clears the selection', (tester) async {
+      await onPlatform(TargetPlatform.android, () async {
+        await startSelecting(tester, '11.00 mm');
+
+        await tester.tap(find.text('Select all'));
+        await tester.pump();
+        expect(find.text('3 selected'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Cancel selection'));
+        await tester.pump();
+        expect(find.byType(Checkbox), findsNothing);
+        expect(find.byTooltip('Share all'), findsOneWidget);
+      });
+    });
+
+    testWidgets('the back button leaves selection mode', (tester) async {
+      await onPlatform(TargetPlatform.android, () async {
+        await startSelecting(tester, '11.00 mm');
+
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+
+        expect(find.byType(Checkbox), findsNothing);
+      });
+    });
+
+    testWidgets('"Choose measurements" in the share sheet starts with nothing selected', (tester) async {
+      await onPlatform(TargetPlatform.android, () async {
+        final sharer = FakeSharer();
+        await pumpHome(tester, sharer, readings: 3);
+
+        await tester.tap(find.byTooltip('Share all'));
+        await pumpSheet(tester);
+        await tester.tap(find.text('Choose measurements…'));
+        await pumpSheet(tester);
+
+        expect(find.text('0 selected'), findsOneWidget);
+        expect(checkboxes(tester), [false, false, false]);
+
+        // Nothing selected: Share does nothing.
+        await tester.tap(find.byTooltip('Share selected'), warnIfMissed: false);
+        await pumpSheet(tester);
+        expect(find.text('As text'), findsNothing);
+      });
+    });
+
+    testWidgets('no selection mode on desktop', (tester) async {
+      await onPlatform(TargetPlatform.windows, () async {
+        await startSelecting(tester, '11.00 mm');
+        expect(find.byType(Checkbox), findsNothing);
+      });
+    });
+
+    testWidgets('selection mode fits the Z Flip cover screen', (tester) async {
+      await onPlatform(TargetPlatform.android, () async {
+        tester.view.physicalSize = const Size(352, 339);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final svc = MeasureService(sharer: FakeSharer());
+        svc.history.add(Reading(10, 10, LengthUnit.mm, 1, DateTime(2026), name: 'A long name'));
+        await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: HomePage(svc: svc)));
+        await tester.pump(const Duration(milliseconds: 500));
+
+        await tester.ensureVisible(find.text('10.00 mm'));
+        await tester.longPress(find.text('10.00 mm'));
+        await tester.pump();
+
+        expect(find.text('1 selected'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    });
+  });
 }

@@ -339,22 +339,23 @@ class MeasureService extends ChangeNotifier {
         origin: origin,
       );
 
-  /// Opens the share sheet with the whole history, newest first.
-  Future<void> shareHistory({Rect? origin}) {
+  /// Opens the share sheet with [readings] (the history or a selection of
+  /// it) as one message, in the order given.
+  Future<void> shareReadings(List<Reading> readings, {Rect? origin}) {
     final now = DateTime.now();
     return sharer.share(
-      text: _shareText.list(history, date: now),
+      text: _shareText.list(readings, date: now),
       subject: ShareText.subject(now),
       origin: origin,
     );
   }
 
-  /// Opens the share sheet with the whole history as a CSV file (US-5).
-  Future<void> shareHistoryCsv({Rect? origin}) {
+  /// Opens the share sheet with [readings] as a CSV file (US-5).
+  Future<void> shareReadingsCsv(List<Reading> readings, {Rect? origin}) {
     final now = DateTime.now();
     final csv = CsvExport(decimals: settings.decimals, decimalComma: settings.decimalComma);
     return sharer.shareFile(
-      bytes: CsvExport.encode(csv.build(history)),
+      bytes: CsvExport.encode(csv.build(readings)),
       fileName: CsvExport.fileName(now),
       mimeType: CsvExport.mimeType,
       subject: ShareText.subject(now),

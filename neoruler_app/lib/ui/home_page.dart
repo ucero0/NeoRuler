@@ -10,6 +10,7 @@ import '../services/sharer.dart';
 import '../services/text_format.dart';
 import 'device_sheet.dart';
 import 'link_style.dart';
+import 'reading_selection.dart';
 import 'settings_sheet.dart';
 import 'theme.dart';
 
@@ -42,6 +43,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
       AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
   late final AnimationController _pulse =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat();
+  final _selection = ReadingSelection();
   bool _copied = false;
 
   MeasureService get svc => widget.svc;
@@ -50,6 +52,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
   void dispose() {
     _glow.dispose();
     _pulse.dispose();
+    _selection.dispose();
     super.dispose();
   }
 
@@ -87,59 +90,84 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
           _measure();
           return KeyEventResult.handled;
         },
-        child: Scaffold(
-          body: ListenableBuilder(
-            listenable: svc,
-            builder: (context, _) => Column(
-              children: [
-                _TopBar(svc: svc, pulse: _pulse),
-                Expanded(
-                  // Short screens (Z Flip cover screen, landscape): the whole
-                  // page scrolls. Taller ones: only the history scrolls.
-                  child: SafeArea(
-                    top: false,
-                    child: LayoutBuilder(builder: (context, box) {
-                      final short = box.maxHeight < _minFixedHeight;
-                      final history = _History(
-                        svc: svc,
-                        onCopied: _flashCopied,
-                        inPage: short,
-                        showTime: box.maxWidth >= _minTimeColumnWidth,
-                      );
-                      final content = Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: Column(
-                          children: [
-                            SizedBox(height: short ? 8 : 28),
-                            _ReadingView(svc: svc, glow: _glow, copied: _copied),
-                            SizedBox(height: short ? 16 : 32),
-                            _MeasureButton(busy: svc.busy, glow: _glow, onTap: _measure),
-                            const SizedBox(height: 14),
-                            SizedBox(
-                              height: 18,
-                              child: Text(
-                                svc.error ?? svc.link.hint,
-                                style: TextStyle(
-                                    color: svc.error != null ? C.danger : C.faint, fontSize: 12),
-                                textAlign: TextAlign.center,
-                                overflow: TextOverflow.ellipsis,
+        child: _BackLeavesSelection(
+          selection: _selection,
+          child: Scaffold(
+            body: ListenableBuilder(
+              listenable: Listenable.merge([svc, _selection]),
+              builder: (context, _) => Column(
+                children: [
+                  _TopBar(svc: svc, pulse: _pulse),
+                  Expanded(
+                    // Short screens (Z Flip cover screen, landscape): the whole
+                    // page scrolls. Taller ones: only the history scrolls.
+                    child: SafeArea(
+                      top: false,
+                      child: LayoutBuilder(builder: (context, box) {
+                        final short = box.maxHeight < _minFixedHeight;
+                        final history = _History(
+                          svc: svc,
+                          onCopied: _flashCopied,
+                          inPage: short,
+                          showTime: box.maxWidth >= _minTimeColumnWidth,
+                          selection: _selection,
+                        );
+                        final content = Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Column(
+                            children: [
+                              SizedBox(height: short ? 8 : 28),
+                              _ReadingView(svc: svc, glow: _glow, copied: _copied),
+                              SizedBox(height: short ? 16 : 32),
+                              _MeasureButton(busy: svc.busy, glow: _glow, onTap: _measure),
+                              const SizedBox(height: 14),
+                              SizedBox(
+                                height: 18,
+                                child: Text(
+                                  svc.error ?? svc.link.hint,
+                                  style: TextStyle(
+                                      color: svc.error != null ? C.danger : C.faint, fontSize: 12),
+                                  textAlign: TextAlign.center,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 20),
-                            if (short) history else Expanded(child: history),
-                          ],
-                        ),
-                      );
-                      return short ? SingleChildScrollView(child: content) : content;
-                    }),
+                              const SizedBox(height: 20),
+                              if (short) history else Expanded(child: history),
+                            ],
+                          ),
+                        );
+                        return short ? SingleChildScrollView(child: content) : content;
+                      }),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
     );
   }
+}
+
+/// While rows are being selected, the back button leaves selection mode
+/// instead of closing the app.
+class _BackLeavesSelection extends StatelessWidget {
+  final ReadingSelection selection;
+  final Widget child;
+  const _BackLeavesSelection({required this.selection, required this.child});
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: selection,
+        builder: (context, child) => PopScope(
+          canPop: !selection.isActive,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) selection.stop();
+          },
+          child: child!,
+        ),
+        child: child,
+      );
 }
 
 // ---------------------------------------------------------------- top bar
@@ -399,14 +427,17 @@ const double _timeWidth = 64;
 
 /// History table: optional name, value, time, copy, delete. Scrolls, unless
 /// [inPage], where it grows to its full height inside the scrolling page.
+/// On phones a long press on a row starts picking rows to share (US-3).
 class _History extends StatelessWidget {
   final MeasureService svc;
   final VoidCallback onCopied;
   final bool inPage;
   final bool showTime;
+  final ReadingSelection selection;
   const _History({
     required this.svc,
     required this.onCopied,
+    required this.selection,
     this.inPage = false,
     this.showTime = true,
   });
@@ -444,23 +475,37 @@ class _History extends StatelessWidget {
     }
   }
 
-  /// Asks text or CSV file (US-5), then shares the whole history.
+  /// Shares the whole history, as text or CSV file (US-5), or starts
+  /// picking rows (US-3).
   Future<void> _shareAll(BuildContext iconContext) async {
-    final format = await _ShareFormatSheet.show(iconContext);
-    if (format == null || !iconContext.mounted) return;
-    await _share(
-      iconContext,
-      (origin) => switch (format) {
-        _ShareFormat.text => svc.shareHistory(origin: origin),
-        _ShareFormat.csv => svc.shareHistoryCsv(origin: origin),
-      },
-    );
+    final action = await _ShareSheet.show(iconContext, offerChoose: true);
+    if (action == null || !iconContext.mounted) return;
+    if (action == _ShareAction.choose) return selection.start();
+    await _shareAs(iconContext, action, svc.history);
   }
+
+  /// Shares the selected rows, then leaves selection mode.
+  Future<void> _shareSelected(BuildContext iconContext) async {
+    final action = await _ShareSheet.show(iconContext, offerChoose: false);
+    if (action == null || !iconContext.mounted) return;
+    await _shareAs(iconContext, action, selection.selectedIn(svc.history));
+    selection.stop();
+  }
+
+  Future<void> _shareAs(BuildContext context, _ShareAction action, List<Reading> readings) => _share(
+        context,
+        (origin) => switch (action) {
+          _ShareAction.text => svc.shareReadings(readings, origin: origin),
+          _ShareAction.csv => svc.shareReadingsCsv(readings, origin: origin),
+          _ShareAction.choose => throw ArgumentError.value(action, 'action', 'not a share format'),
+        },
+      );
 
   @override
   Widget build(BuildContext context) {
     final items = svc.history;
     final canShare = _canShare;
+    final selecting = selection.isActive;
     final list = items.isEmpty
         ? const Padding(
             padding: EdgeInsets.symmetric(vertical: 16),
@@ -489,35 +534,46 @@ class _History extends StatelessWidget {
                 onShare: canShare
                     ? (iconContext) => _share(iconContext, (origin) => svc.shareReading(r, origin: origin))
                     : null,
+                onLongPress: canShare && !selecting ? () => selection.start(first: r) : null,
+                selected: selecting ? selection.contains(r) : null,
+                onToggle: () => selection.toggle(r),
               );
             },
           );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, right: 4, bottom: 6),
-          child: Row(children: [
-            const Expanded(child: Text('NAME', style: _headStyle)),
-            const SizedBox(width: 96, child: Text('VALUE', style: _headStyle, textAlign: TextAlign.right)),
-            if (showTime)
-              const SizedBox(width: _timeWidth, child: Text('TIME', style: _headStyle, textAlign: TextAlign.right)),
-            SizedBox(
-              width: _RowIcon.size * 2 + 4,
-              child: Text(items.isEmpty ? '' : '${items.length}',
-                  style: _headStyle, textAlign: TextAlign.right),
-            ),
-            // As wide as the rows' share icon, so the columns stay aligned.
-            if (canShare)
-              Builder(
-                builder: (iconContext) => _RowIcon(
-                  Icons.ios_share_rounded,
-                  'Share all',
-                  items.isEmpty ? null : () => _shareAll(iconContext),
-                ),
+        if (selecting)
+          _SelectionHeader(
+            count: selection.count,
+            onCancel: selection.stop,
+            onSelectAll: () => selection.selectAll(items),
+            onShare: selection.count == 0 ? null : _shareSelected,
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.only(left: 4, right: 4, bottom: 6),
+            child: Row(children: [
+              const Expanded(child: Text('NAME', style: _headStyle)),
+              const SizedBox(width: 96, child: Text('VALUE', style: _headStyle, textAlign: TextAlign.right)),
+              if (showTime)
+                const SizedBox(width: _timeWidth, child: Text('TIME', style: _headStyle, textAlign: TextAlign.right)),
+              SizedBox(
+                width: _RowIcon.size * 2 + 4,
+                child: Text(items.isEmpty ? '' : '${items.length}',
+                    style: _headStyle, textAlign: TextAlign.right),
               ),
-          ]),
-        ),
+              // As wide as the rows' share icon, so the columns stay aligned.
+              if (canShare)
+                Builder(
+                  builder: (iconContext) => _RowIcon(
+                    Icons.ios_share_rounded,
+                    'Share all',
+                    items.isEmpty ? null : () => _shareAll(iconContext),
+                  ),
+                ),
+            ]),
+          ),
         const Divider(height: 1, color: C.line),
         if (inPage) list else Expanded(child: list),
       ],
@@ -525,18 +581,21 @@ class _History extends StatelessWidget {
   }
 }
 
-enum _ShareFormat { text, csv }
+/// What the share sheet offers: a format, or picking rows first.
+enum _ShareAction { text, csv, choose }
 
-/// Bottom sheet: share the history as text or as a CSV file.
-class _ShareFormatSheet extends StatelessWidget {
-  const _ShareFormatSheet();
+/// Bottom sheet: share as text or as a CSV file, or choose the rows first.
+class _ShareSheet extends StatelessWidget {
+  final bool offerChoose;
+  const _ShareSheet({required this.offerChoose});
 
-  /// The picked format, or null when the sheet is dismissed.
-  static Future<_ShareFormat?> show(BuildContext context) => showModalBottomSheet<_ShareFormat>(
+  /// The picked action, or null when the sheet is dismissed.
+  static Future<_ShareAction?> show(BuildContext context, {required bool offerChoose}) =>
+      showModalBottomSheet<_ShareAction>(
         context: context,
         backgroundColor: C.surface,
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-        builder: (_) => const _ShareFormatSheet(),
+        builder: (_) => _ShareSheet(offerChoose: offerChoose),
       );
 
   @override
@@ -544,18 +603,54 @@ class _ShareFormatSheet extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            _option(context, Icons.notes_rounded, 'As text', 'For WhatsApp or the body of a mail', _ShareFormat.text),
-            _option(context, Icons.table_chart_outlined, 'As CSV file', 'Opens in Excel', _ShareFormat.csv),
+            _option(context, Icons.notes_rounded, 'As text', 'For WhatsApp or the body of a mail', _ShareAction.text),
+            _option(context, Icons.table_chart_outlined, 'As CSV file', 'Opens in Excel', _ShareAction.csv),
+            if (offerChoose)
+              _option(context, Icons.checklist_rounded, 'Choose measurements…', 'Tick the rows to send',
+                  _ShareAction.choose),
           ]),
         ),
       );
 
-  Widget _option(BuildContext context, IconData icon, String title, String hint, _ShareFormat format) => ListTile(
+  Widget _option(BuildContext context, IconData icon, String title, String hint, _ShareAction action) => ListTile(
         leading: Icon(icon, color: C.orange),
         title: Text(title),
         subtitle: Text(hint, style: const TextStyle(color: C.faint, fontSize: 12)),
-        onTap: () => Navigator.pop(context, format),
+        onTap: () => Navigator.pop(context, action),
       );
+}
+
+/// History header while picking rows: cancel, counter, select all, share.
+class _SelectionHeader extends StatelessWidget {
+  final int count;
+  final VoidCallback onCancel;
+  final VoidCallback onSelectAll;
+  final void Function(BuildContext iconContext)? onShare; // null: disabled
+  const _SelectionHeader({
+    required this.count,
+    required this.onCancel,
+    required this.onSelectAll,
+    required this.onShare,
+  });
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        _RowIcon(Icons.close_rounded, 'Cancel selection', onCancel),
+        const SizedBox(width: 4),
+        Expanded(child: Text('$count selected', style: const TextStyle(fontSize: 13, color: C.orange))),
+        TextButton(
+          onPressed: onSelectAll,
+          style: TextButton.styleFrom(foregroundColor: C.muted, visualDensity: VisualDensity.compact),
+          child: const Text('Select all'),
+        ),
+        Builder(
+          builder: (iconContext) => _RowIcon(
+            Icons.ios_share_rounded,
+            'Share selected',
+            onShare == null ? null : () => onShare!(iconContext),
+          ),
+        ),
+      ]);
 }
 
 class _HistoryRow extends StatefulWidget {
@@ -570,6 +665,14 @@ class _HistoryRow extends StatefulWidget {
   /// Gets the icon's context, to anchor the share sheet on it.
   final void Function(BuildContext iconContext)? onShare;
 
+  /// Starts selection mode from this row; null when not offered.
+  final VoidCallback? onLongPress;
+
+  /// Null: not selecting. Otherwise whether this row is ticked; a tap
+  /// anywhere on the row calls [onToggle].
+  final bool? selected;
+  final VoidCallback onToggle;
+
   const _HistoryRow({
     super.key,
     required this.svc,
@@ -578,7 +681,10 @@ class _HistoryRow extends StatefulWidget {
     required this.showTime,
     required this.onCopy,
     required this.onDelete,
+    required this.onToggle,
     this.onShare,
+    this.onLongPress,
+    this.selected,
   });
 
   @override
@@ -619,69 +725,86 @@ class _HistoryRowState extends State<_HistoryRow> {
     final time =
         '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
     final editing = _focus.hasFocus;
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 1),
-        padding: const EdgeInsets.only(left: 4),
-        decoration: BoxDecoration(
-          color: editing || _hover ? C.surface : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(children: [
-          Expanded(
-            child: TextField(
-              controller: _name,
-              focusNode: _focus,
-              style: const TextStyle(fontSize: 13),
-              cursorColor: C.orange,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _focus.unfocus(),
-              onTapOutside: (_) => _focus.unfocus(),
-              decoration: InputDecoration(
-                isDense: true,
-                filled: false,
-                hintText: _hover || editing ? 'Add name' : '',
-                hintStyle: const TextStyle(color: C.faint, fontSize: 13),
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: C.orange)),
-                contentPadding: const EdgeInsets.symmetric(vertical: 8),
-              ),
-            ),
+    final selected = widget.selected;
+    final selecting = selected != null;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: selecting ? widget.onToggle : null,
+      onLongPress: widget.onLongPress,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 1),
+          padding: const EdgeInsets.only(left: 4),
+          decoration: BoxDecoration(
+            color: editing || _hover ? C.surface : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
           ),
-          SizedBox(
-            width: 96,
-            child: Tooltip(
-              message: r.scale != 1 ? '${r.mm.toStringAsFixed(2)} mm real · 1:${plainNumber(r.scale)}' : '${r.mm.toStringAsFixed(2)} mm real',
-              child: Text(
-                widget.svc.format(r, withUnit: true),
-                textAlign: TextAlign.right,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: widget.latest ? C.orange : C.text,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+          // While selecting, the row's own controls ignore taps: they toggle it.
+          child: IgnorePointer(
+            ignoring: selecting,
+            child: Row(children: [
+              Expanded(
+                child: TextField(
+                  controller: _name,
+                  focusNode: _focus,
+                  style: const TextStyle(fontSize: 13),
+                  cursorColor: C.orange,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _focus.unfocus(),
+                  onTapOutside: (_) => _focus.unfocus(),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    filled: false,
+                    hintText: _hover || editing ? 'Add name' : '',
+                    hintStyle: const TextStyle(color: C.faint, fontSize: 13),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: C.orange)),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                  ),
                 ),
               ),
-            ),
+              SizedBox(
+                width: 96,
+                child: Tooltip(
+                  // On phones a long press selects the row, so a tap shows this.
+                  triggerMode: _canShare ? TooltipTriggerMode.tap : null,
+                  message: r.scale != 1 ? '${r.mm.toStringAsFixed(2)} mm real · 1:${plainNumber(r.scale)}' : '${r.mm.toStringAsFixed(2)} mm real',
+                  child: Text(
+                    widget.svc.format(r, withUnit: true),
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: widget.latest ? C.orange : C.text,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ),
+              if (widget.showTime)
+                SizedBox(
+                  width: _timeWidth,
+                  child: Text(time,
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(color: C.faint, fontSize: 12, fontFeatures: [FontFeature.tabularFigures()])),
+                ),
+              const SizedBox(width: 4),
+              if (selecting)
+                Checkbox(value: selected, onChanged: (_) => widget.onToggle(), activeColor: C.orange)
+              else ...[
+                if (widget.onShare case final onShare?)
+                  Builder(
+                    builder: (iconContext) =>
+                        _RowIcon(Icons.ios_share_rounded, 'Share', () => onShare(iconContext)),
+                  ),
+                _RowIcon(Icons.copy_rounded, 'Copy value', widget.onCopy),
+                _RowIcon(Icons.close_rounded, 'Delete', widget.onDelete, danger: true),
+              ],
+            ]),
           ),
-          if (widget.showTime)
-            SizedBox(
-              width: _timeWidth,
-              child: Text(time,
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(color: C.faint, fontSize: 12, fontFeatures: [FontFeature.tabularFigures()])),
-            ),
-          const SizedBox(width: 4),
-          if (widget.onShare case final onShare?)
-            Builder(
-              builder: (iconContext) =>
-                  _RowIcon(Icons.ios_share_rounded, 'Share', () => onShare(iconContext)),
-            ),
-          _RowIcon(Icons.copy_rounded, 'Copy value', widget.onCopy),
-          _RowIcon(Icons.close_rounded, 'Delete', widget.onDelete, danger: true),
-        ]),
+        ),
       ),
     );
   }
