@@ -1,6 +1,6 @@
 """Builds the NeoRuler app icons from the logo image.
 
-Usage: python tools/make_icons.py <logo image> <flutter app dir>
+Usage: python tool/make_icons.py <logo image> .   (run from neoruler_app/)
 
 - Finds the dark rounded square on the light background, crops it,
   makes it square and replaces the background with transparency

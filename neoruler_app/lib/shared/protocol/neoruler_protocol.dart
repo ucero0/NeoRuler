@@ -1,4 +1,4 @@
-/// NeoRuler BLE protocol (ported from the tested Python client `neoruler.py`).
+/// NeoRuler BLE protocol (see docs/neoruler-ble-protocol.md).
 ///
 /// Frames are ASCII hex text:  "AB" + NO(2 hex) + CONTENT(hex) + CHK(2 hex)
 /// CHK = XOR of the NO byte and every CONTENT byte.
