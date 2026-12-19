@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: write
+  actions: read # to look up the CI run of the tagged commit
 
 jobs:
   windows:
@@ -141,6 +142,30 @@ jobs:
     needs: [windows, android]
     runs-on: ubuntu-latest
     steps:
+      # The release builds skip tests, so CI (analyze + tests) must have passed
+      # on the tagged commit. Waits up to 20 minutes if CI is still running.
+      - name: Require passing CI on the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for attempt in $(seq 40); do
+            runs=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --json status,conclusion)
+            if echo "$runs" | jq -e 'any(.[]; .conclusion == "success")' >/dev/null; then
+              echo "CI passed on $GITHUB_SHA."; exit 0
+            fi
+            if ! echo "$runs" | jq -e 'any(.[]; .status != "completed")' >/dev/null; then
+              if [ "$(echo "$runs" | jq length)" -eq 0 ]; then
+                echo "::error::No CI run found for $GITHUB_SHA. Tag a commit that is on main and passed CI."
+              else
+                echo "::error::CI did not pass on $GITHUB_SHA. Fix it, then tag a passing commit."
+              fi
+              exit 1
+            fi
+            echo "CI still running on $GITHUB_SHA; waiting..."; sleep 30
+          done
+          echo "::error::Timed out waiting for CI on $GITHUB_SHA."; exit 1
+
       - uses: actions/download-artifact@v4
         with:
           path: dist
